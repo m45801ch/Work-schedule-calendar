@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
         react(),
         VitePWA({
           registerType: 'autoUpdate',
-          includeAssets: ['lovepik-calendar-png-image_400219366_wh1200.png'],
+          includeAssets: ['lovepik-calendar-png-image_400219366_wh1200.png', 'icon-192.png', 'icon-512.png'],
           devOptions: {
             enabled: true
           },
@@ -42,13 +42,18 @@ export default defineConfig(({ mode }) => {
             theme_color: '#1e90ff',
             icons: [
               {
-                src: '/lovepik-calendar-png-image_400219366_wh1200.png',
+                src: '/icon-192.png',
                 sizes: '192x192',
                 type: 'image/png'
               },
               {
-                src: '/lovepik-calendar-png-image_400219366_wh1200.png',
+                src: '/icon-512.png',
                 sizes: '512x512',
+                type: 'image/png'
+              },
+              {
+                src: '/lovepik-calendar-png-image_400219366_wh1200.png',
+                sizes: '1200x1200',
                 type: 'image/png'
               }
             ]
