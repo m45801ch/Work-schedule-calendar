@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { registerSW } from 'virtual:pwa-register';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -13,3 +14,10 @@ root.render(
     <App />
   </React.StrictMode>
 );
+
+// Register service worker for PWA (vite-plugin-pwa virtual module)
+try {
+  registerSW();
+} catch (e) {
+  // Registration may fail in environments without the plugin installed
+}
