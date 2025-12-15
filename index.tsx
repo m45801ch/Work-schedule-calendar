@@ -17,7 +17,14 @@ root.render(
 
 // Register service worker for PWA (vite-plugin-pwa virtual module)
 try {
-  registerSW();
+  registerSW({
+    onOfflineReady() {
+      console.log('PWA: offline ready');
+    },
+    onNeedRefresh() {
+      console.log('PWA: update available');
+    }
+  });
 } catch (e) {
   // Registration may fail in environments without the plugin installed
 }

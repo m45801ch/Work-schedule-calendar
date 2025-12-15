@@ -14,8 +14,24 @@ export default defineConfig(({ mode }) => {
         react(),
         VitePWA({
           registerType: 'autoUpdate',
+          includeAssets: ['lovepik-calendar-png-image_400219366_wh1200.png'],
           devOptions: {
             enabled: true
+          },
+          workbox: {
+            runtimeCaching: [
+              {
+                urlPattern: /\.(?:png|jpg|jpeg|svg|gif)$/,
+                handler: 'CacheFirst',
+                options: {
+                  cacheName: 'images-cache',
+                  expiration: {
+                    maxEntries: 50,
+                    maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
+                  }
+                }
+              }
+            ]
           },
           manifest: {
             name: 'Work Schedule Calendar',
