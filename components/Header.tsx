@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, Filter } from 'lucide-react';
+import { Calendar, Filter, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface HeaderProps {
     year: number;
@@ -21,6 +21,26 @@ const Header: React.FC<HeaderProps> = ({
     const currentYear = new Date().getFullYear();
     const years = Array.from({ length: 11 }, (_, i) => currentYear - 5 + i);
     const months = Array.from({ length: 12 }, (_, i) => i);
+
+    // Navigate to previous month
+    const handlePrevMonth = () => {
+        if (month === 0) {
+            onYearChange(year - 1);
+            onMonthChange(11);
+        } else {
+            onMonthChange(month - 1);
+        }
+    };
+
+    // Navigate to next month
+    const handleNextMonth = () => {
+        if (month === 11) {
+            onYearChange(year + 1);
+            onMonthChange(0);
+        } else {
+            onMonthChange(month + 1);
+        }
+    };
 
     return (
         <header className="sticky top-0 z-50 bg-white/85 backdrop-blur-md shadow-sm border-b border-provence-lavender">
@@ -46,6 +66,15 @@ const Header: React.FC<HeaderProps> = ({
                             今日
                         </button>
                         
+                        {/* Previous Month Arrow */}
+                        <button
+                            onClick={handlePrevMonth}
+                            className="p-1.5 rounded-lg border border-provence-purple text-provence-purple bg-white hover:bg-provence-lavender transition active:scale-95 flex-shrink-0"
+                            aria-label="上個月"
+                        >
+                            <ChevronLeft className="w-5 h-5" />
+                        </button>
+
                         <select 
                             value={year}
                             onChange={(e) => onYearChange(parseInt(e.target.value))}
@@ -61,6 +90,15 @@ const Header: React.FC<HeaderProps> = ({
                         >
                             {months.map(m => <option key={m} value={m}>{m + 1}月</option>)}
                         </select>
+
+                        {/* Next Month Arrow */}
+                        <button
+                            onClick={handleNextMonth}
+                            className="p-1.5 rounded-lg border border-provence-purple text-provence-purple bg-white hover:bg-provence-lavender transition active:scale-95 flex-shrink-0"
+                            aria-label="下個月"
+                        >
+                            <ChevronRight className="w-5 h-5" />
+                        </button>
                         
                         <button 
                             onClick={onToggleFilter}
