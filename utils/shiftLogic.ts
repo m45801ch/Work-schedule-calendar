@@ -1,4 +1,4 @@
-import { BASE_DATE, CYCLE_PATTERN, TEAM_INDICES_AT_BASE, TEAMS, FIXED_HOLIDAYS } from '../constants';
+import { BASE_DATE, CYCLE_PATTERN, TEAM_INDICES_AT_BASE, TEAMS, FIXED_HOLIDAYS, HOLIDAYS_BY_YEAR } from '../constants';
 import { DailyRoster, ShiftType, Team } from '../types';
 
 export function getShiftForTeam(team: Team, targetDate: Date): ShiftType {
@@ -36,6 +36,11 @@ export function isTaiwanHoliday(date: Date): string | null {
     const m = (date.getMonth() + 1).toString().padStart(2, '0');
     const d = date.getDate().toString().padStart(2, '0');
     const key = `${m}-${d}`;
+    // 優先使用行政院人事行政總處公告的當年度放假日表（含農曆節日與補假）
+    const yearTable = HOLIDAYS_BY_YEAR[date.getFullYear()];
+    if (yearTable && yearTable[key]) {
+        return yearTable[key];
+    }
     return FIXED_HOLIDAYS[key] || null;
 }
 
