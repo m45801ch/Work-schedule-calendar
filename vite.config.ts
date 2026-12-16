@@ -41,6 +41,18 @@ export default defineConfig(({ mode }) => {
                 }
               },
               {
+                // 自動抓取的 TaiwanCalendar 年度假日 JSON：快取後可在離線時使用
+                urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/gh\/ruyut\/TaiwanCalendar\//,
+                handler: 'StaleWhileRevalidate',
+                options: {
+                  cacheName: 'taiwan-calendar-cache',
+                  expiration: {
+                    maxEntries: 20,
+                    maxAgeSeconds: 60 * 60 * 24 * 30
+                  }
+                }
+              },
+              {
                 // 字型與 Tailwind CDN：離線時也能用快取顯示
                 urlPattern: /^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.tailwindcss\.com)\//,
                 handler: 'StaleWhileRevalidate',

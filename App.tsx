@@ -3,7 +3,7 @@ import Header from './components/Header';
 import FilterPanel from './components/FilterPanel';
 import DayRow from './components/DayRow';
 import MonthGrid from './components/MonthGrid';
-import { getDaysInMonth, getDailyRoster, isTaiwanHoliday } from './utils/shiftLogic';
+import { getDaysInMonth, getDailyRoster, isTaiwanHoliday, getMakeupWorkday, ensureHolidayYears } from './utils/shiftLogic';
 import { exportSchedule, ExportFormat } from './utils/exportSchedule';
 import { ShiftType, Team } from './types';
 import { SHIFT_COLORS } from './components/shiftStyles';
@@ -29,6 +29,8 @@ function App() {
     const [isFullPage, setIsFullPage] = useState(false);
     const [heartbeatKey, setHeartbeatKey] = useState(0);
     const [slideDir, setSlideDir] = useState<'next' | 'prev' | null>(null);
+    // 遠端假日資料載入後遞增，觸發畫面重新渲染
+    const [, setHolidayVersion] = useState(0);
 
     // Date range filter (start month - end month), applied immediately on change
     const [startMonth, setStartMonth] = useState(toMonthKey(today.getFullYear(), today.getMonth()));
@@ -66,6 +68,21 @@ function App() {
         setStartMonth(toMonthKey(year, month));
         setEndMonth(toMonthKey(year, month));
     };
+
+    // 自動抓取目前檢視年份與日期範圍年份的假日資料（含跨年度的前後一年）
+    useEffect(() => {
+        const years = new Set<number>([viewYear - 1, viewYear, viewYear + 1]);
+        rangeMonths.forEach(({ year }) => {
+            years.add(year - 1);
+            years.add(year);
+            years.add(year + 1);
+        });
+        let cancelled = false;
+        ensureHolidayYears(Array.from(years)).then(() => {
+            if (!cancelled) setHolidayVersion(v => v + 1);
+        });
+        return () => { cancelled = true; };
+    }, [viewYear, rangeMonths]);
 
     // List view: after month changes, scroll to today (if current month) or day 1
     useEffect(() => {
@@ -291,6 +308,7 @@ function App() {
                                 const roster = getDailyRoster(dateObj);
                                 const dayOfWeek = dateObj.getDay();
                                 const holidayName = isTaiwanHoliday(dateObj);
+                                const makeupWorkday = getMakeupWorkday(dateObj);
 
                                 // Check if this row represents today
                                 const isToday =
@@ -305,6 +323,7 @@ function App() {
                                         dayOfMonth={dateObj.getDate()}
                                         dayOfWeek={dayOfWeek}
                                         holidayName={holidayName}
+                                        makeupWorkday={makeupWorkday}
                                         roster={roster}
                                         isToday={isToday}
                                         filterTeam={filterTeam}
@@ -317,6 +336,9 @@ function App() {
                     </div>
                 )}
                 </div>
+                <footer className="mt-8 text-center text-[10px] sm:text-xs text-gray-400 leading-relaxed">
+                    假日資料來源：政府資料開放平臺（行政院人事行政總處辦公日曆表）
+                </footer>
             </main>
         </div>
     );

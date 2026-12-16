@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { TEAMS, WEEKDAY_NAMES } from '../constants';
-import { getDaysInMonth, getShiftForTeam, isTaiwanHoliday } from '../utils/shiftLogic';
+import { getDaysInMonth, getShiftForTeam, isTaiwanHoliday, getMakeupWorkday } from '../utils/shiftLogic';
 import { ShiftType, Team } from '../types';
 import { SHIFT_BG_CLASSES, SHIFT_LABELS, SHIFT_SHORT_LABELS, TEAM_TEXT_COLORS } from './shiftStyles';
 
@@ -70,6 +70,7 @@ const MonthGrid: React.FC<MonthGridProps> = ({ year, month, filterTeam, filterSh
 
                     const dayOfWeek = date.getDay();
                     const holidayName = isTaiwanHoliday(date);
+                    const makeupWorkday = getMakeupWorkday(date);
                     const isToday =
                         date.getDate() === now.getDate() &&
                         date.getMonth() === now.getMonth() &&
@@ -78,6 +79,7 @@ const MonthGrid: React.FC<MonthGridProps> = ({ year, month, filterTeam, filterSh
                     let dateColorClass = 'text-gray-700';
                     if (dayOfWeek === 6) dateColorClass = 'text-provence-sage';
                     if (dayOfWeek === 0 || holidayName) dateColorClass = 'text-provence-terra';
+                    if (!holidayName && makeupWorkday) dateColorClass = 'text-amber-600';
 
                     return (
                         <div
@@ -98,6 +100,11 @@ const MonthGrid: React.FC<MonthGridProps> = ({ year, month, filterTeam, filterSh
                                 {holidayName && (
                                     <span className="text-[8px] sm:text-[10px] text-provence-terra font-medium truncate max-w-[70%]">
                                         {holidayName}
+                                    </span>
+                                )}
+                                {!holidayName && makeupWorkday && (
+                                    <span className="text-[8px] sm:text-[10px] text-amber-600 font-medium truncate max-w-[70%]">
+                                        {makeupWorkday}
                                     </span>
                                 )}
                             </div>
@@ -150,6 +157,7 @@ const MonthGrid: React.FC<MonthGridProps> = ({ year, month, filterTeam, filterSh
             {selectedDate && (() => {
                 const dayOfWeek = selectedDate.getDay();
                 const holidayName = isTaiwanHoliday(selectedDate);
+                const makeupWorkday = getMakeupWorkday(selectedDate);
                 const isToday =
                     selectedDate.getDate() === now.getDate() &&
                     selectedDate.getMonth() === now.getMonth() &&
@@ -173,7 +181,7 @@ const MonthGrid: React.FC<MonthGridProps> = ({ year, month, filterTeam, filterSh
                                             <span className="ml-2 text-xs bg-provence-sunflower text-white rounded-full px-2 py-0.5 align-middle">今日</span>
                                         )}
                                     </div>
-                                    <div className={`text-sm mt-0.5 ${dayOfWeek === 0 || holidayName ? 'text-provence-terra' : dayOfWeek === 6 ? 'text-provence-sage' : 'text-gray-600'}`}>
+                                    <div className={`text-sm mt-0.5 ${dayOfWeek === 0 || holidayName ? 'text-provence-terra' : makeupWorkday ? 'text-amber-600' : dayOfWeek === 6 ? 'text-provence-sage' : 'text-gray-600'}`}>
                                         星期{WEEKDAY_NAMES[dayOfWeek]}
                                     </div>
                                 </div>
@@ -192,6 +200,15 @@ const MonthGrid: React.FC<MonthGridProps> = ({ year, month, filterTeam, filterSh
                                     <div className="text-xs text-gray-500 mb-0.5">假日</div>
                                     <div className="text-base font-bold text-provence-terra break-words">
                                         {holidayName || (dayOfWeek === 6 ? '星期六' : '星期日')}
+                                    </div>
+                                </div>
+                            )}
+
+                            {!holidayName && makeupWorkday && (
+                                <div className="px-4 py-3 border-b border-gray-100 bg-amber-50">
+                                    <div className="text-xs text-gray-500 mb-0.5">補班日</div>
+                                    <div className="text-base font-bold text-amber-600 break-words">
+                                        {makeupWorkday}
                                     </div>
                                 </div>
                             )}

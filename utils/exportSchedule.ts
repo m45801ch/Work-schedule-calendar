@@ -1,4 +1,4 @@
-import { getDaysInMonth, getDailyRoster, getShiftForTeam, isTaiwanHoliday } from './shiftLogic';
+import { getDaysInMonth, getDailyRoster, getShiftForTeam, isTaiwanHoliday, getMakeupWorkday, ensureHolidayYears } from './shiftLogic';
 import { TEAMS, WEEKDAY_NAMES } from '../constants';
 import { ShiftType } from '../types';
 import { jsPDF } from 'jspdf';
@@ -69,7 +69,7 @@ const buildCsvRows = (dates: Date[]): string[][] => {
         rows.push([
             formatDate(date),
             WEEKDAY_NAMES[date.getDay()],
-            isTaiwanHoliday(date) || '',
+            isTaiwanHoliday(date) || getMakeupWorkday(date) || '',
             roster.M.join('/'),
             roster.P.join('/'),
             roster.N.join('/'),
@@ -148,7 +148,7 @@ const buildMonthElement = (year: number, month: number): HTMLElement => {
     days.forEach(date => {
         const roster = getDailyRoster(date);
         const dow = date.getDay();
-        const holiday = isTaiwanHoliday(date);
+        const holiday = isTaiwanHoliday(date) || getMakeupWorkday(date);
         const isToday =
             date.getDate() === now.getDate() &&
             date.getMonth() === now.getMonth() &&
@@ -321,6 +321,8 @@ const exportJpg = async (months: { year: number; month: number }[], filename: st
 /* --------------------------- Public API --------------------------- */
 
 export async function exportSchedule(format: ExportFormat, scope: ExportScope, year: number, month: number) {
+    // 匯出前先確保該年度（含跨年度）假日資料已抓取
+    await ensureHolidayYears([year - 1, year, year + 1]);
     if (scope === 'month') {
         const label = `${year}-${(month + 1).toString().padStart(2, '0')}`;
         if (format === 'csv') {

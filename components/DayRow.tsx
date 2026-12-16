@@ -17,6 +17,7 @@ interface DayRowProps {
     dayOfMonth: number;
     dayOfWeek: number;
     holidayName: string | null;
+    makeupWorkday?: string | null;
     roster: DailyRoster;
     isToday: boolean;
     filterTeam: Team | 'all';
@@ -25,7 +26,7 @@ interface DayRowProps {
 }
 
 const DayRow: React.FC<DayRowProps> = ({ 
-    date, dayOfMonth, dayOfWeek, holidayName, roster, isToday,
+    date, dayOfMonth, dayOfWeek, holidayName, makeupWorkday = null, roster, isToday,
     filterTeam, filterShift, heartbeatKey = 0
 }) => {
     const rowRef = useRef<HTMLDivElement>(null);
@@ -46,9 +47,14 @@ const DayRow: React.FC<DayRowProps> = ({
         ? 'bg-provence-sunflower/20 border-l-4 border-provence-sunflower' 
         : 'hover:bg-gray-50 border-l-4 border-transparent';
 
-    const subLabel = holidayName 
+    let dateColorClassFinal = dateColorClass;
+    if (!holidayName && makeupWorkday) dateColorClassFinal = 'text-amber-600';
+
+    const subLabel = holidayName
         ? <span className="text-[10px] block leading-tight text-provence-terra font-medium">{holidayName}</span>
-        : <span className="text-xs opacity-70">({WEEKDAY_NAMES[dayOfWeek]})</span>;
+        : makeupWorkday
+            ? <span className="text-[10px] block leading-tight text-amber-600 font-medium">{makeupWorkday}</span>
+            : <span className="text-xs opacity-70">({WEEKDAY_NAMES[dayOfWeek]})</span>;
 
     const renderBadges = (teams: Team[], shift: ShiftType) => {
         const bgImage = SHIFT_BG_IMAGES[shift];
@@ -86,10 +92,10 @@ const DayRow: React.FC<DayRowProps> = ({
         >
             {/* Date Column */}
             <div className="flex flex-col justify-center items-center border-r border-gray-100 pl-2">
-                <span className={`text-xl font-bold leading-none ${dateColorClass}`}>
+                <span className={`text-xl font-bold leading-none ${dateColorClassFinal}`}>
                     {dayOfMonth}
                 </span>
-                <div className={`mt-1 ${dateColorClass}`}>
+                <div className={`mt-1 ${dateColorClassFinal}`}>
                     {subLabel}
                 </div>
             </div>

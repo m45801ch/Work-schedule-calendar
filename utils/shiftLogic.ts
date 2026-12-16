@@ -1,5 +1,6 @@
-import { BASE_DATE, CYCLE_PATTERN, TEAM_INDICES_AT_BASE, TEAMS, FIXED_HOLIDAYS, HOLIDAYS_BY_YEAR } from '../constants';
+import { BASE_DATE, CYCLE_PATTERN, TEAM_INDICES_AT_BASE, TEAMS } from '../constants';
 import { DailyRoster, ShiftType, Team } from '../types';
+import { getTaiwanHolidayName, getMakeupWorkdayName } from './taiwanCalendar';
 
 export function getShiftForTeam(team: Team, targetDate: Date): ShiftType {
     // Calculate difference in days. 
@@ -33,16 +34,15 @@ export function getDailyRoster(date: Date): DailyRoster {
 }
 
 export function isTaiwanHoliday(date: Date): string | null {
-    const m = (date.getMonth() + 1).toString().padStart(2, '0');
-    const d = date.getDate().toString().padStart(2, '0');
-    const key = `${m}-${d}`;
-    // 優先使用行政院人事行政總處公告的當年度放假日表（含農曆節日與補假）
-    const yearTable = HOLIDAYS_BY_YEAR[date.getFullYear()];
-    if (yearTable && yearTable[key]) {
-        return yearTable[key];
-    }
-    return FIXED_HOLIDAYS[key] || null;
+    return getTaiwanHolidayName(date);
 }
+
+// 補班日（補行上班／調整上班）名稱
+export function getMakeupWorkday(date: Date): string | null {
+    return getMakeupWorkdayName(date);
+}
+
+export { ensureHolidayYears } from './taiwanCalendar';
 
 export function getDaysInMonth(year: number, month: number): Date[] {
     const date = new Date(year, month, 1);
