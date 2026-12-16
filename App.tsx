@@ -160,6 +160,8 @@ function App() {
                 onYearChange={handleYearChange}
                 onMonthChange={handleMonthChange}
                 onJumpToToday={handleJumpToToday}
+                onPrevMonth={goPrevMonth}
+                onNextMonth={goNextMonth}
                 isFilterOpen={isFilterOpen}
                 onToggleFilter={() => setIsFilterOpen(!isFilterOpen)}
                 isFullPage={isFullPage}

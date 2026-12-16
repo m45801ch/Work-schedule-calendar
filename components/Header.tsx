@@ -8,6 +8,8 @@ interface HeaderProps {
     onYearChange: (y: number) => void;
     onMonthChange: (m: number) => void;
     onJumpToToday: () => void;
+    onPrevMonth: () => void;
+    onNextMonth: () => void;
     isFilterOpen: boolean;
     onToggleFilter: () => void;
     isFullPage: boolean;
@@ -19,6 +21,7 @@ interface HeaderProps {
 
 const Header: React.FC<HeaderProps> = ({
     year, month, onYearChange, onMonthChange, onJumpToToday,
+    onPrevMonth, onNextMonth,
     isFilterOpen, onToggleFilter, isFullPage, onToggleView,
     onExportMonth, onExportYear, children
 }) => {
@@ -42,25 +45,9 @@ const Header: React.FC<HeaderProps> = ({
     const years = Array.from({ length: 11 }, (_, i) => currentYear - 5 + i);
     const months = Array.from({ length: 12 }, (_, i) => i);
 
-    // Navigate to previous month
-    const handlePrevMonth = () => {
-        if (month === 0) {
-            onYearChange(year - 1);
-            onMonthChange(11);
-        } else {
-            onMonthChange(month - 1);
-        }
-    };
-
-    // Navigate to next month
-    const handleNextMonth = () => {
-        if (month === 11) {
-            onYearChange(year + 1);
-            onMonthChange(0);
-        } else {
-            onMonthChange(month + 1);
-        }
-    };
+    // Navigate to previous / next month (year rollover handled in App)
+    const handlePrevMonth = onPrevMonth;
+    const handleNextMonth = onNextMonth;
 
     return (
         <header className="sticky top-0 z-50 bg-white/85 backdrop-blur-md shadow-sm border-b border-provence-lavender">
