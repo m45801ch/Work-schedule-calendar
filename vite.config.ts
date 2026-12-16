@@ -4,7 +4,8 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 // GitHub Pages 專案網址：https://<user>.github.io/Work-schedule-calendar/
-const BASE = '/Work-schedule-calendar/';
+// Vercel 部署在網域根目錄，要用 '/' 才能在 Vercel 正常載入
+const BASE = process.env.VERCEL ? '/' : '/Work-schedule-calendar/';
 
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
