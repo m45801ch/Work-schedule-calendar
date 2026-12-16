@@ -1,38 +1,72 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# 四班三輪值班表
 
-# Run and deploy your AI Studio app
+四班（A、B、C、D）三輪（早班、中班、夜班）20 天循環值班表，支援台灣假日標示、整頁月曆、篩選與匯出。可安裝為 PWA，離線也能使用。
 
-This contains everything you need to run your app locally.
+線上版本：https://m45801ch.github.io/Work-schedule-calendar/
 
-View your app in AI Studio: https://ai.studio/apps/drive/1oZ8UU-Y9GBs2pkkTcAEgYDoxFKgwV0FU
+## 功能
 
-## Run Locally
+### 兩種版面
+- **顯示列表**：依日期列出每天的大夜、早班、中班、休假，以及各班人員。
+- **顯示整頁**：整月月曆格，每格顯示該日各班班別，方便一次看完整月。
 
-**Prerequisites:**  Node.js
+### 月份切換
+- 標題列可用年份、月份選單與左右箭頭切換月份。
+- 點「今日」可跳回當月。
+- **手機左右滑動**：往左滑切換到下個月，往右滑切換到上個月，跨年度會自動切換年份。
 
+### 篩選
+- 點篩選圖示可選開始月份與結束月份，選完立即查詢；整頁模式會顯示區間內所有月份。
+- 可依班別（A/B/C/D）與時段（早班、中班、夜班、休假）篩選。
+- 上方圖例可直接點擊：點時段只顯示該時段，再點一次取消。
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+### 點日期放大
+- 在整頁月曆點任一天，會跳出視窗放大顯示日期、星期、完整假日名稱與各班班別。
 
-## Progressive Web App (PWA)
+### 匯出
+- 點下載圖示可匯出班表，格式有 **JPG（預設）、PDF、CSV**。
+- 可匯出選擇月份或整年份；PDF 一個月一頁，JPG 年份為一張長圖。
+- 匯出表格含班別欄框線與時段底色。
 
-- **Setup:** This project uses `vite-plugin-pwa` to enable PWA features (service worker and web manifest). The plugin is configured in `vite.config.ts` and registers a service worker in `index.tsx`.
-- **Icon:** The application icon is located in the `public/` directory (`lovepik-calendar-png-image_400219366_wh1200.png`) and is referenced in the generated manifest.
-- **Test locally:**
-   - Run `npm run dev` (the plugin's `devOptions.enabled` is on so SW is active in dev).
-   - Open DevTools → Application → Manifest to inspect the generated manifest and icon.
-- **Build & preview:** Run `npm run build` then `npm run preview` and open the site to test installability and offline behavior.
+### 時段底圖與配色
+- 早班（藍天）、中班（夕陽）、夜班（星空）、休假（草原）四種時段底圖，透明度約 50%，列表與整頁模式都有套用。
+- 班別文字固定顏色（A 深藍、B 深紫、C 深綠、D 深紅），加上粗斜體、白色描邊與陰影，在底圖上清楚可見。
 
-- **Generate icons:** If you want the 192x192 and 512x512 icons to be generated from the large source image, run:
+### 今日提示
+- 今日的日期格以醒目標示；點圖例的「今日」會捲動到當日，並播放心跳動畫。
+
+### PWA
+- 使用 `vite-plugin-pwa` 產生 service worker 與 manifest，可安裝到手機或電腦桌面。
+- 圖片採 CacheFirst 快取，離線可開啟。
+
+## 本機開發
+
+需要 Node.js。
 
 ```bash
 npm install
+npm run dev
+```
+
+開啟終端機顯示的網址（預設 http://localhost:3000）。
+
+### 建置與預覽
+
+```bash
+npm run build
+npm run preview
+```
+
+### 產生圖示（選用）
+
+```bash
 npm run generate-icons
 ```
 
-This will create `public/icon-192.png` and `public/icon-512.png` used by the manifest. The repository includes these generated icons now.
+會由大圖產生 `public/icon-192.png` 與 `public/icon-512.png`。
+
+## 部署
+
+推送到 `main` 分支後，GitHub Actions（`.github/workflows/deploy.yml`）會自動建置並部署到 GitHub Pages。
+
+網站網址前綴為 `/Work-schedule-calendar/`，設定在 `vite.config.ts` 的 `base`。

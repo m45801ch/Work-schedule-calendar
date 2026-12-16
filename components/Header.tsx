@@ -23,7 +23,7 @@ const Header: React.FC<HeaderProps> = ({
     onExportMonth, onExportYear, children
 }) => {
     const [isExportOpen, setIsExportOpen] = useState(false);
-    const [exportFormat, setExportFormat] = useState<ExportFormat>('csv');
+    const [exportFormat, setExportFormat] = useState<ExportFormat>('jpg');
     const [isExporting, setIsExporting] = useState(false);
 
     const runExport = async (handler: (format: ExportFormat) => void | Promise<void>) => {
@@ -180,7 +180,7 @@ const Header: React.FC<HeaderProps> = ({
                                         <div className="px-2 py-1">
                                             <div className="text-[11px] text-gray-500 mb-1">檔案格式</div>
                                             <div className="grid grid-cols-3 gap-1">
-                                                {(['csv', 'pdf', 'jpg'] as ExportFormat[]).map(fmt => (
+                                                {(['jpg', 'pdf', 'csv'] as ExportFormat[]).map(fmt => (
                                                     <button
                                                         key={fmt}
                                                         type="button"

@@ -4,11 +4,12 @@ import { WEEKDAY_NAMES } from '../constants';
 import TeamBadge from './TeamBadge';
 
 // 列表頁各時段欄位的底圖（透明度 50%）：早班藍天、中班夕陽、夜班星空
+const BASE = import.meta.env.BASE_URL;
 const SHIFT_BG_IMAGES: Partial<Record<ShiftType, string>> = {
-    M: '/shift-bg/morning.png',
-    P: '/shift-bg/afternoon.png',
-    N: '/shift-bg/night.png',
-    R: '/shift-bg/rest.png'
+    M: `${BASE}shift-bg/morning.png`,
+    P: `${BASE}shift-bg/afternoon.png`,
+    N: `${BASE}shift-bg/night.png`,
+    R: `${BASE}shift-bg/rest.png`
 };
 
 interface DayRowProps {

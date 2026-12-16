@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import Header from './components/Header';
 import FilterPanel from './components/FilterPanel';
 import DayRow from './components/DayRow';
@@ -68,6 +68,34 @@ function App() {
 
     const handleYearChange = (y: number) => syncViewMonth(y, viewMonth);
     const handleMonthChange = (m: number) => syncViewMonth(viewYear, m);
+
+    // Prev / Next month with year rollover
+    const goPrevMonth = () => {
+        if (viewMonth === 0) syncViewMonth(viewYear - 1, 11);
+        else syncViewMonth(viewYear, viewMonth - 1);
+    };
+    const goNextMonth = () => {
+        if (viewMonth === 11) syncViewMonth(viewYear + 1, 0);
+        else syncViewMonth(viewYear, viewMonth + 1);
+    };
+
+    // Mobile swipe: left -> next month, right -> prev month
+    const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+    const handleTouchStart = (e: React.TouchEvent) => {
+        const t = e.touches[0];
+        touchStartRef.current = { x: t.clientX, y: t.clientY };
+    };
+    const handleTouchEnd = (e: React.TouchEvent) => {
+        const start = touchStartRef.current;
+        touchStartRef.current = null;
+        if (!start) return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - start.x;
+        const dy = t.clientY - start.y;
+        if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        if (dx < 0) goNextMonth();
+        else goPrevMonth();
+    };
 
     const handleJumpToToday = () => {
         const now = new Date();
@@ -153,7 +181,11 @@ function App() {
                 />
             </Header>
 
-            <main className={`${isFullPage ? 'max-w-7xl' : 'max-w-4xl'} mx-auto px-2 sm:px-4 py-6 transition-all`}>
+            <main
+                className={`${isFullPage ? 'max-w-7xl' : 'max-w-4xl'} mx-auto px-2 sm:px-4 py-6 transition-all`}
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
+            >
 
                 {/* Legend (clickable: shift items filter, today item jumps + heartbeat) */}
                 <div className="flex justify-center flex-wrap gap-2 sm:gap-3 mb-6 text-xs sm:text-sm text-gray-500">
