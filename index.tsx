@@ -17,14 +17,27 @@ root.render(
 
 // Register service worker for PWA (vite-plugin-pwa virtual module)
 try {
-  registerSW({
+  const updateSW = registerSW({
+    immediate: true,
     onOfflineReady() {
       console.log('PWA: offline ready');
     },
     onNeedRefresh() {
-      console.log('PWA: update available');
+      // 有新版本時立即啟用並重新整理
+      updateSW(true);
     }
   });
+
+  // 當新版本的 Service Worker 接管時自動重新整理一次，避免看到舊頁面
+  if ('serviceWorker' in navigator) {
+    const hadController = !!navigator.serviceWorker.controller;
+    let refreshed = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || refreshed) return;
+      refreshed = true;
+      window.location.reload();
+    });
+  }
 } catch (e) {
   // Registration may fail in environments without the plugin installed
 }

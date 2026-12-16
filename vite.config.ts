@@ -25,15 +25,30 @@ export default defineConfig(({ mode }) => {
             enabled: true
           },
           workbox: {
+            cleanupOutdatedCaches: true,
+            clientsClaim: true,
+            skipWaiting: true,
             runtimeCaching: [
               {
-                urlPattern: /\.(?:png|jpg|jpeg|svg|gif)$/,
+                urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp)$/,
                 handler: 'CacheFirst',
                 options: {
                   cacheName: 'images-cache',
                   expiration: {
-                    maxEntries: 50,
+                    maxEntries: 60,
                     maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
+                  }
+                }
+              },
+              {
+                // 字型與 Tailwind CDN：離線時也能用快取顯示
+                urlPattern: /^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.tailwindcss\.com)\//,
+                handler: 'StaleWhileRevalidate',
+                options: {
+                  cacheName: 'cdn-cache',
+                  expiration: {
+                    maxEntries: 30,
+                    maxAgeSeconds: 60 * 60 * 24 * 30
                   }
                 }
               }
@@ -42,6 +57,8 @@ export default defineConfig(({ mode }) => {
           manifest: {
             name: 'Work Schedule Calendar',
             short_name: 'Schedule',
+            lang: 'zh-TW',
+            orientation: 'portrait',
             start_url: BASE,
             scope: BASE,
             display: 'standalone',
