@@ -1,0 +1,146 @@
+import React, { useEffect, useRef } from 'react';
+import { TEAMS, WEEKDAY_NAMES } from '../constants';
+import { getDaysInMonth, getShiftForTeam, isTaiwanHoliday } from '../utils/shiftLogic';
+import { ShiftType, Team } from '../types';
+import { SHIFT_BG_CLASSES, SHIFT_SHORT_LABELS, TEAM_TEXT_COLORS } from './shiftStyles';
+
+const SHIFT_BG_IMAGES: Partial<Record<ShiftType, string>> = {
+    M: '/shift-bg/morning.png',
+    P: '/shift-bg/afternoon.png',
+    N: '/shift-bg/night.png',
+    R: '/shift-bg/rest.png'
+};
+
+interface MonthGridProps {
+    year: number;
+    month: number;
+    filterTeam: Team | 'all';
+    filterShift: ShiftType | 'all';
+    heartbeatKey?: number;
+}
+
+const MonthGrid: React.FC<MonthGridProps> = ({ year, month, filterTeam, filterShift, heartbeatKey = 0 }) => {
+    const now = new Date();
+    const days = getDaysInMonth(year, month);
+    const firstWeekday = new Date(year, month, 1).getDay();
+    const hasActiveFilters = filterTeam !== 'all' || filterShift !== 'all';
+    const todayRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (heartbeatKey > 0 && todayRef.current) {
+            todayRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }, [heartbeatKey]);
+
+    const cells: (Date | null)[] = [
+        ...Array.from({ length: firstWeekday }, () => null),
+        ...days
+    ];
+
+    return (
+        <section className="bg-white rounded-2xl shadow-xl overflow-hidden border border-provence-lavender">
+            <div className="bg-provence-lavender/50 text-provence-darkPurple font-bold text-center py-2.5 border-b border-provence-purple/20 text-sm sm:text-base">
+                {year}年 {month + 1}月
+            </div>
+
+            <div className="grid grid-cols-7 bg-provence-lavender/30 text-xs sm:text-sm font-bold text-center border-b border-gray-200">
+                {WEEKDAY_NAMES.map((name, idx) => (
+                    <div
+                        key={name}
+                        className={`py-1.5 ${idx === 0 ? 'text-provence-terra' : idx === 6 ? 'text-provence-sage' : 'text-gray-600'}`}
+                    >
+                        {name}
+                    </div>
+                ))}
+            </div>
+
+            <div className="grid grid-cols-7">
+                {cells.map((date, idx) => {
+                    if (!date) {
+                        return (
+                            <div
+                                key={`empty-${idx}`}
+                                className="border-r border-b border-gray-100 bg-gray-50/60 min-h-[88px] sm:min-h-[104px]"
+                            />
+                        );
+                    }
+
+                    const dayOfWeek = date.getDay();
+                    const holidayName = isTaiwanHoliday(date);
+                    const isToday =
+                        date.getDate() === now.getDate() &&
+                        date.getMonth() === now.getMonth() &&
+                        date.getFullYear() === now.getFullYear();
+
+                    let dateColorClass = 'text-gray-700';
+                    if (dayOfWeek === 6) dateColorClass = 'text-provence-sage';
+                    if (dayOfWeek === 0 || holidayName) dateColorClass = 'text-provence-terra';
+
+                    return (
+                        <div
+                            key={`${date.toISOString()}-${isToday ? heartbeatKey : 0}`}
+                            ref={isToday ? todayRef : undefined}
+                            className={`border-r border-b border-gray-100 p-1 sm:p-1.5 flex flex-col gap-0.5 sm:gap-1 min-h-[88px] sm:min-h-[104px] ${
+                                isToday ? 'bg-provence-sunflower/20 ring-1 ring-inset ring-provence-sunflower' : ''
+                            } ${isToday && heartbeatKey > 0 ? 'heartbeat-once' : ''}`}
+                        >
+                            <div className="flex items-baseline justify-between leading-none px-0.5">
+                                <span className={`text-sm sm:text-base font-bold ${dateColorClass}`}>
+                                    {date.getDate()}
+                                </span>
+                                {holidayName && (
+                                    <span className="text-[8px] sm:text-[10px] text-provence-terra font-medium truncate max-w-[70%]">
+                                        {holidayName}
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="flex flex-col gap-0.5">
+                                {TEAMS.map(team => {
+                                    const shift = getShiftForTeam(team, date);
+                                    const matchesTeam = filterTeam === 'all' || filterTeam === team;
+                                    const matchesShift = filterShift === 'all' || filterShift === shift;
+                                    const isMatch = matchesTeam && matchesShift;
+                                    const dimmed = hasActiveFilters && !isMatch;
+
+                                    const bgImage = SHIFT_BG_IMAGES[shift];
+
+                                    return (
+                                        <div
+                                            key={team}
+                                            title={`${team}班 ${SHIFT_SHORT_LABELS[shift]}`}
+                                            className={`relative overflow-hidden flex items-center justify-between rounded px-1 py-0.5 text-[10px] sm:text-xs font-bold leading-tight transition-opacity duration-200 ${bgImage ? 'bg-white' : SHIFT_BG_CLASSES[shift]} ${TEAM_TEXT_COLORS[team]} ${dimmed ? 'opacity-15' : 'opacity-100'}`}
+                                        >
+                                            {bgImage && (
+                                                <img
+                                                    src={bgImage}
+                                                    alt=""
+                                                    aria-hidden="true"
+                                                    className="absolute inset-0 w-full h-full object-cover opacity-50 pointer-events-none select-none"
+                                                />
+                                            )}
+                                            <span
+                                                className="relative z-10 font-black text-xs sm:text-sm leading-none tracking-tighter italic"
+                                                style={{
+                                                    textShadow:
+                                                        '0 0 2px rgba(255,255,255,0.95), 1px 1px 0 rgba(255,255,255,0.9), -1px -1px 0 rgba(255,255,255,0.9), 0 2px 4px rgba(0,0,0,0.3)'
+                                                }}
+                                            >
+                                                {team}
+                                            </span>
+                                            <span className="relative z-10 leading-none" style={{ textShadow: '0 0 2px rgba(255,255,255,0.9), 0 1px 1px rgba(255,255,255,0.85)' }}>
+                                                {SHIFT_SHORT_LABELS[shift]}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+        </section>
+    );
+};
+
+export default MonthGrid;
