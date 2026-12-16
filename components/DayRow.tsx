@@ -80,6 +80,8 @@ const DayRow: React.FC<DayRowProps> = ({
     return (
         <div 
             ref={rowRef}
+            data-day={dayOfMonth}
+            data-today={isToday ? 'true' : undefined}
             className={`grid grid-cols-5 py-3 items-center text-center transition-colors duration-200 border-b border-gray-100 ${todayClasses} ${isToday && heartbeatKey > 0 ? 'heartbeat-once' : ''}`}
         >
             {/* Date Column */}

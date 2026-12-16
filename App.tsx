@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import Header from './components/Header';
 import FilterPanel from './components/FilterPanel';
 import DayRow from './components/DayRow';
@@ -66,6 +66,26 @@ function App() {
         setStartMonth(toMonthKey(year, month));
         setEndMonth(toMonthKey(year, month));
     };
+
+    // List view: after month changes, scroll to today (if current month) or day 1
+    useEffect(() => {
+        if (isFullPage) return;
+        const now = new Date();
+        const isCurrentMonth = viewYear === now.getFullYear() && viewMonth === now.getMonth();
+        const timer = window.setTimeout(() => {
+            const selector = isCurrentMonth ? '[data-today="true"]' : '[data-day="1"]';
+            const target = document.querySelector(selector) as HTMLElement | null;
+            const header = document.querySelector('header') as HTMLElement | null;
+            const offset = (header?.offsetHeight ?? 0) + 8;
+            if (target) {
+                const top = target.getBoundingClientRect().top + window.scrollY - offset;
+                window.scrollTo({ top: Math.max(top, 0), behavior: 'smooth' });
+            } else {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }, 80);
+        return () => window.clearTimeout(timer);
+    }, [viewYear, viewMonth, isFullPage]);
 
     const handleYearChange = (y: number) => syncViewMonth(y, viewMonth);
     const handleMonthChange = (m: number) => syncViewMonth(viewYear, m);
