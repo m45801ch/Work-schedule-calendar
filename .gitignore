@@ -27,3 +27,6 @@ dist-ssr
 .cloud-attachments
 .freebuff
 dev-dist
+
+# Android 建置產物
+builds/

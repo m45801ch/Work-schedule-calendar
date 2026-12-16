@@ -69,4 +69,36 @@ npm run generate-icons
 
 推送到 `main` 分支後，GitHub Actions（`.github/workflows/deploy.yml`）會自動建置並部署到 GitHub Pages。
 
-網站網址前綴為 `/Work-schedule-calendar/`，設定在 `vite.config.ts` 的 `base`。
+網站網址前綴為 `/Work-schedule-calendar/`，設定在 `vite.config.ts` 的 `base`。Vercel 與 Android App 建置時會自動改用 `/`。
+
+## Android App
+
+此專案以 Capacitor 包成 Android App，內含建置好的網頁，離線也能使用。
+
+### 安裝
+
+APK 檔位於 `builds/WorkScheduleCalendar-v2.0.0.apk`，傳到手機後點擊安裝（需允許安裝未知來源 App）。
+
+### 簽章金鑰
+
+- 金鑰檔：`android/keystore/work-schedule-release.keystore`
+- 別名：`workschedule`
+- 密碼與設定：`android/keystore.properties`
+
+這把金鑰用來簽所有版本，所以要更新時不用重新安裝。請務必備份金鑰檔與密碼；金鑰遺失後，就無法再直接覆蓋更新。
+金鑰與密碼不提交到 Git（已在 `android/.gitignore` 排除）。
+
+若舊版 App 是用其他金鑰簽的，第一次改用這把金鑰時需先移除舊版一次。
+
+### 重新建置 APK
+
+```bash
+npm run android:sync
+cd android
+./gradlew assembleRelease
+```
+
+或在 Windows 使用 `npm run android:apk`。
+產出檔在 `android/app/build/outputs/apk/release/app-release.apk`。
+
+發佈新版本時，請調整 `android/app/build.gradle` 的 `versionCode`（每次加 1）與 `versionName`。

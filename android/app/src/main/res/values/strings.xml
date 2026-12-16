@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">四班三輪值班表</string>
+    <string name="title_activity_main">四班三輪值班表</string>
+    <string name="package_name">com.m45801ch.workschedule</string>
+    <string name="custom_url_scheme">com.m45801ch.workschedule</string>
+</resources>

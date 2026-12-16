@@ -3,12 +3,12 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// GitHub Pages 專案網址：https://<user>.github.io/Work-schedule-calendar/
-// Vercel 部署在網域根目錄，要用 '/' 才能在 Vercel 正常載入
-const BASE = process.env.VERCEL ? '/' : '/Work-schedule-calendar/';
-
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
+    // GitHub Pages 專案網址：https://<user>.github.io/Work-schedule-calendar/
+    // Vercel 部署在網域根目錄，要用 '/' 才能在 Vercel 正常載入
+    // Android App（Capacitor）使用本機根目錄，也要用 '/'
+    const BASE = process.env.VERCEL || mode === 'capacitor' ? '/' : '/Work-schedule-calendar/';
     return {
       base: BASE,
       server: {
