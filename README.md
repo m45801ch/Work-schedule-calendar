@@ -69,7 +69,16 @@ npm run generate-icons
 
 推送到 `main` 分支後，GitHub Actions（`.github/workflows/deploy.yml`）會自動建置並部署到 GitHub Pages。
 
-網站網址前綴為 `/Work-schedule-calendar/`，設定在 `vite.config.ts` 的 `base`。Vercel 與 Android App 建置時會自動改用 `/`。
+## 支援的部署平台
+
+| 平台 | 網址 | 建置方式 | 路徑前綴 |
+| --- | --- | --- | --- |
+| GitHub Pages | https://m45801ch.github.io/Work-schedule-calendar/ | Actions 執行 `npm run build:pages` | `/Work-schedule-calendar/` |
+| Vercel | https://work-schedule-calendar.vercel.app/ | `npm run build` | `/` |
+| Netlify | https://zingy-malasada-02711a.netlify.app/ | `npm run build`（`netlify.toml`） | `/` |
+| Android App | APK | `npm run android:sync` | `/` |
+
+只有 GitHub Pages 需要用 `build:pages` 建置；其他平台用一般 `build` 即可，互不衝突。
 
 ## Android App
 
