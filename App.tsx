@@ -28,6 +28,7 @@ function App() {
     const [isFilterOpen, setIsFilterOpen] = useState(false);
     const [isFullPage, setIsFullPage] = useState(false);
     const [heartbeatKey, setHeartbeatKey] = useState(0);
+    const [slideDir, setSlideDir] = useState<'next' | 'prev' | null>(null);
 
     // Date range filter (start month - end month), applied immediately on change
     const [startMonth, setStartMonth] = useState(toMonthKey(today.getFullYear(), today.getMonth()));
@@ -69,12 +70,14 @@ function App() {
     const handleYearChange = (y: number) => syncViewMonth(y, viewMonth);
     const handleMonthChange = (m: number) => syncViewMonth(viewYear, m);
 
-    // Prev / Next month with year rollover
+    // Prev / Next month with year rollover (also triggers slide animation)
     const goPrevMonth = () => {
+        setSlideDir('prev');
         if (viewMonth === 0) syncViewMonth(viewYear - 1, 11);
         else syncViewMonth(viewYear, viewMonth - 1);
     };
     const goNextMonth = () => {
+        setSlideDir('next');
         if (viewMonth === 11) syncViewMonth(viewYear + 1, 0);
         else syncViewMonth(viewYear, viewMonth + 1);
     };
@@ -188,6 +191,10 @@ function App() {
                 onTouchStart={handleTouchStart}
                 onTouchEnd={handleTouchEnd}
             >
+                <div
+                    key={`${viewYear}-${viewMonth}`}
+                    className={slideDir === 'next' ? 'month-slide-next' : slideDir === 'prev' ? 'month-slide-prev' : ''}
+                >
 
                 {/* Legend (clickable: shift items filter, today item jumps + heartbeat) */}
                 <div className="flex justify-center flex-wrap gap-2 sm:gap-3 mb-6 text-xs sm:text-sm text-gray-500">
@@ -289,6 +296,7 @@ function App() {
                         </div>
                     </div>
                 )}
+                </div>
             </main>
         </div>
     );

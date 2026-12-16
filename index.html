@@ -36,6 +36,20 @@
         body {
             background-color: #FDFBF7;
         }
+        @keyframes slideInFromRight {
+            0% { opacity: 0.3; transform: translateX(48px); }
+            100% { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes slideInFromLeft {
+            0% { opacity: 0.3; transform: translateX(-48px); }
+            100% { opacity: 1; transform: translateX(0); }
+        }
+        .month-slide-next {
+            animation: slideInFromRight 0.28s ease-out;
+        }
+        .month-slide-prev {
+            animation: slideInFromLeft 0.28s ease-out;
+        }
         @keyframes heartbeat {
             0%, 100% { transform: scale(1); }
             15% { transform: scale(1.07); }
