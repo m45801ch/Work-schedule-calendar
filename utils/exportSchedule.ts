@@ -1,11 +1,47 @@
 import { getDaysInMonth, getDailyRoster, getShiftForTeam, isTaiwanHoliday, getMakeupWorkday, ensureHolidayYears } from './shiftLogic';
 import { TEAMS, WEEKDAY_NAMES } from '../constants';
-import { ShiftType } from '../types';
+import { ShiftType, Team } from '../types';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 
-export type ExportFormat = 'csv' | 'pdf' | 'jpg';
-export type ExportScope = 'month' | 'year';
+export type ExportFormat = 'csv' | 'pdf' | 'jpg' | 'ics';
+
+export interface IcsExportOptions {
+    teams: Team[];
+    includeRestDays?: boolean;
+    reminderMinutes?: number | null;
+}
+export type ExportScope = 'month' | 'year' | 'range';
+
+export interface ExportDateRange {
+    startDate: string; // YYYY-MM-DD（含）
+    endDate: string;   // YYYY-MM-DD（含）
+}
+
+// 自訂區間上限：避免一次產生過多事件讓 Google 日曆匯入失敗
+export const MAX_RANGE_DAYS = 366 * 5;
+
+const parseLocalDate = (value: string): Date | null => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) return null;
+    const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    // 擋掉 2027-02-31 這類會被 Date 自動進位的無效日期
+    if (date.getFullYear() !== Number(match[1]) || date.getMonth() !== Number(match[2]) - 1 || date.getDate() !== Number(match[3])) {
+        return null;
+    }
+    return date;
+};
+
+export const getDatesInRange = (range: ExportDateRange): Date[] => {
+    const start = parseLocalDate(range.startDate);
+    const end = parseLocalDate(range.endDate);
+    if (!start || !end) throw new Error('請選擇有效的開始與結束日期');
+    if (end < start) throw new Error('結束日期不能早於開始日期');
+    const dayCount = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
+    if (dayCount > MAX_RANGE_DAYS) throw new Error('自訂區間最多 5 年，請縮小範圍再匯出');
+    return Array.from({ length: dayCount }, (_, i) =>
+        new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
+};
 
 const SHIFT_LABELS: Record<ShiftType, string> = {
     M: '早班',
@@ -94,6 +130,142 @@ const downloadBlob = (blob: Blob, filename: string) => {
 const exportCsv = (dates: Date[], filename: string) => {
     const content = '\uFEFF' + buildCsvRows(dates).map(row => row.map(csvCell).join(',')).join('\r\n');
     downloadBlob(new Blob([content], { type: 'text/csv;charset=utf-8;' }), filename);
+};
+
+/* ----------------------------- ICS（Google 日曆等） ----------------------------- */
+
+const SHIFT_TIMES: Record<Exclude<ShiftType, 'R'>, { startHour: number; endHour: number; endDayOffset: number }> = {
+    M: { startHour: 8, endHour: 16, endDayOffset: 0 },   // 早班 08:00–16:00
+    P: { startHour: 16, endHour: 0, endDayOffset: 1 },   // 中班 16:00–隔日 00:00
+    N: { startHour: 0, endHour: 8, endDayOffset: 0 }     // 夜班 00:00–08:00
+};
+
+const pad2 = (n: number): string => n.toString().padStart(2, '0');
+
+const addDays = (date: Date, days: number): Date =>
+    new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+
+const formatIcsDate = (date: Date): string =>
+    `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}`;
+
+const formatIcsDateTime = (date: Date, hour: number): string =>
+    `${formatIcsDate(date)}T${pad2(hour)}0000`;
+
+const formatIcsUtcStamp = (date: Date): string =>
+    `${date.getUTCFullYear()}${pad2(date.getUTCMonth() + 1)}${pad2(date.getUTCDate())}` +
+    `T${pad2(date.getUTCHours())}${pad2(date.getUTCMinutes())}${pad2(date.getUTCSeconds())}Z`;
+
+const escapeIcsText = (value: string): string => value
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n');
+
+// RFC 5545：每行不超過 75 octets，續行以一個空格開頭（依 UTF-8 位元組計算，避免切壞中文）
+const foldIcsLine = (line: string): string => {
+    const encoder = new TextEncoder();
+    if (encoder.encode(line).length <= 75) return line;
+    const parts: string[] = [];
+    let current = '';
+    let currentBytes = 0;
+    for (const ch of line) {
+        const chBytes = encoder.encode(ch).length;
+        const limit = parts.length === 0 ? 75 : 74; // 續行開頭空格佔 1 octet
+        if (currentBytes + chBytes > limit) {
+            parts.push(current);
+            current = ch;
+            currentBytes = chBytes;
+        } else {
+            current += ch;
+            currentBytes += chBytes;
+        }
+    }
+    if (current) parts.push(current);
+    return parts.join('\r\n ');
+};
+
+export const buildScheduleIcs = (dates: Date[], options: IcsExportOptions): string => {
+    const { teams, includeRestDays = false, reminderMinutes = null } = options;
+    const selectedTeams = TEAMS.filter(team => teams.includes(team));
+    if (selectedTeams.length === 0) throw new Error('匯出 ICS 前請至少選擇一個班別');
+    const calendarName = selectedTeams.length === TEAMS.length
+        ? '四班三輪排班表'
+        : `${selectedTeams.join('、')}班排班表`;
+    const stamp = formatIcsUtcStamp(new Date());
+    const lines: string[] = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Work Schedule Calendar//Shift Export//ZH-TW',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH',
+        `X-WR-CALNAME:${escapeIcsText(calendarName)}`,
+        'X-WR-TIMEZONE:Asia/Taipei',
+        'BEGIN:VTIMEZONE',
+        'TZID:Asia/Taipei',
+        'BEGIN:STANDARD',
+        'DTSTART:19700101T000000',
+        'TZOFFSETFROM:+0800',
+        'TZOFFSETTO:+0800',
+        'TZNAME:CST',
+        'END:STANDARD',
+        'END:VTIMEZONE'
+    ];
+
+    dates.forEach(date => {
+      selectedTeams.forEach(team => {
+        const shift = getShiftForTeam(team, date);
+        if (shift === 'R' && !includeRestDays) return;
+
+        const holiday = isTaiwanHoliday(date) || getMakeupWorkday(date);
+        const description = [
+            `四班三輪值班表（${team}班）`,
+            holiday ? `當日：${holiday}` : ''
+        ].filter(Boolean).join('\n');
+
+        lines.push(
+            'BEGIN:VEVENT',
+            `UID:${team}-${formatIcsDate(date)}-${shift}@work-schedule-calendar`,
+            `DTSTAMP:${stamp}`
+        );
+
+        if (shift === 'R') {
+            lines.push(
+                `DTSTART;VALUE=DATE:${formatIcsDate(date)}`,
+                `DTEND;VALUE=DATE:${formatIcsDate(addDays(date, 1))}`,
+                `SUMMARY:${escapeIcsText(`${team}班 休假`)}`
+            );
+        } else {
+            const time = SHIFT_TIMES[shift];
+            lines.push(
+                `DTSTART;TZID=Asia/Taipei:${formatIcsDateTime(date, time.startHour)}`,
+                `DTEND;TZID=Asia/Taipei:${formatIcsDateTime(addDays(date, time.endDayOffset), time.endHour)}`,
+                `SUMMARY:${escapeIcsText(`${team}班 ${SHIFT_LABELS[shift]}`)}`
+            );
+            if (reminderMinutes !== null && reminderMinutes > 0) {
+                lines.push(
+                    'BEGIN:VALARM',
+                    'ACTION:DISPLAY',
+                    `TRIGGER:-PT${reminderMinutes}M`,
+                    `DESCRIPTION:${escapeIcsText(`${team}班 ${SHIFT_LABELS[shift]}即將開始`)}`,
+                    'END:VALARM'
+                );
+            }
+        }
+
+        lines.push(
+            `DESCRIPTION:${escapeIcsText(description)}`,
+            'END:VEVENT'
+        );
+      });
+    });
+
+    lines.push('END:VCALENDAR');
+    return lines.map(foldIcsLine).join('\r\n') + '\r\n';
+};
+
+const exportIcs = (dates: Date[], filename: string, options: IcsExportOptions) => {
+    const content = buildScheduleIcs(dates, options);
+    downloadBlob(new Blob([content], { type: 'text/calendar;charset=utf-8;' }), filename);
 };
 
 /* --------------------------- Image DOM --------------------------- */
@@ -320,13 +492,29 @@ const exportJpg = async (months: { year: number; month: number }[], filename: st
 
 /* --------------------------- Public API --------------------------- */
 
-export async function exportSchedule(format: ExportFormat, scope: ExportScope, year: number, month: number) {
+export async function exportSchedule(format: ExportFormat, scope: ExportScope, year: number, month: number, icsOptions?: IcsExportOptions, dateRange?: ExportDateRange) {
+    if (scope === 'range') {
+        if (format !== 'ics') throw new Error('自訂日期區間目前只支援 ICS 匯出');
+        if (!icsOptions) throw new Error('匯出 ICS 前請先選擇班別');
+        if (!dateRange) throw new Error('請選擇開始與結束日期');
+        const dates = getDatesInRange(dateRange);
+        const years = new Set<number>();
+        dates.forEach(d => { years.add(d.getFullYear() - 1); years.add(d.getFullYear()); years.add(d.getFullYear() + 1); });
+        await ensureHolidayYears(Array.from(years));
+        exportIcs(dates, `四班三輪班表_${icsOptions.teams.join('')}班_${dateRange.startDate}_${dateRange.endDate}.ics`, icsOptions);
+        return;
+    }
     // 匯出前先確保該年度（含跨年度）假日資料已抓取
     await ensureHolidayYears([year - 1, year, year + 1]);
     if (scope === 'month') {
         const label = `${year}-${(month + 1).toString().padStart(2, '0')}`;
         if (format === 'csv') {
             exportCsv(getDaysInMonth(year, month), `四班三輪班表_${label}.csv`);
+            return;
+        }
+        if (format === 'ics') {
+            if (!icsOptions) throw new Error('匯出 ICS 前請先選擇班別');
+            exportIcs(getDaysInMonth(year, month), `四班三輪班表_${icsOptions.teams.join('')}班_${label}.ics`, icsOptions);
             return;
         }
         const months = [{ year, month }];
@@ -336,10 +524,15 @@ export async function exportSchedule(format: ExportFormat, scope: ExportScope, y
             await exportJpg(months, `四班三輪班表_${label}.jpg`, true);
         }
     } else {
-        if (format === 'csv') {
+        if (format === 'csv' || format === 'ics') {
             const dates: Date[] = [];
             for (let m = 0; m < 12; m++) dates.push(...getDaysInMonth(year, m));
-            exportCsv(dates, `四班三輪班表_${year}年度.csv`);
+            if (format === 'csv') {
+                exportCsv(dates, `四班三輪班表_${year}年度.csv`);
+            } else {
+                if (!icsOptions) throw new Error('匯出 ICS 前請先選擇班別');
+                exportIcs(dates, `四班三輪班表_${icsOptions.teams.join('')}班_${year}年度.ics`, icsOptions);
+            }
             return;
         }
         const months = Array.from({ length: 12 }, (_, m) => ({ year, month: m }));
