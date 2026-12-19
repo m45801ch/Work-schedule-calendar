@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { registerSW } from 'virtual:pwa-register';
+import { Capacitor } from '@capacitor/core';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -16,7 +17,12 @@ root.render(
 );
 
 // Register service worker for PWA (vite-plugin-pwa virtual module)
+// Android App 內不註冊 SW，避免 WebView 快取舊版程式；並清掉先前註冊的
+if (Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
+}
 try {
+  if (Capacitor.isNativePlatform()) throw new Error('native app: skip SW');
   const updateSW = registerSW({
     immediate: true,
     onOfflineReady() {
