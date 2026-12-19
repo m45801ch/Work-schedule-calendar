@@ -8,9 +8,9 @@ android {
 }
 
 dependencies {
+    implementation project(':capacitor-calendar')
     implementation project(':capacitor-filesystem')
     implementation project(':capacitor-share')
-    implementation project(':ebarooni-capacitor-calendar')
 
 }
 
