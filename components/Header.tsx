@@ -240,7 +240,7 @@ const Header: React.FC<HeaderProps> = ({
                                         className="fixed inset-0 z-40"
                                         onClick={() => setIsExportOpen(false)}
                                     />
-                                    <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-provence-lavender p-2 z-50">
+                                    <div className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-1rem))] max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain touch-pan-y bg-white rounded-xl shadow-xl border border-provence-lavender p-2 z-50">
                                         <div className="text-xs font-bold text-provence-darkPurple px-2 py-1 flex items-center">
                                             <Download className="w-3.5 h-3.5 mr-1" />
                                             匯出班表
@@ -353,9 +353,11 @@ const Header: React.FC<HeaderProps> = ({
                                                             />
                                                         </label>
                                                     </div>
+                                                    {!isNativeApp() && (
                                                     <div className="text-[11px] mt-1 leading-snug text-gray-500">
                                                         手機匯入：Google 日曆 App 不能匯入檔案，請用手機瀏覽器開 calendar.google.com 並切換「電腦版網站」，到「設定 → 匯入與匯出」選剛下載的 .ics；匯入後手機 App 會同步顯示。
                                                     </div>
+                                                    )}
                                                     <div className="text-[11px] mt-1 text-gray-500">
                                                         {icsRangeEventCount === null
                                                             ? '日期區間無效，請檢查起訖日（最多 5 年）'
