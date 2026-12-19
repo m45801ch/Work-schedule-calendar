@@ -120,7 +120,27 @@ const buildCsvRows = (dates: Date[]): string[][] => {
     return rows;
 };
 
-const downloadBlob = (blob: Blob, filename: string) => {
+const blobToBase64 = (blob: Blob): Promise<string> => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+});
+
+// 網站用瀏覽器下載；Android App 的 WebView 不支援 a[download]，
+// 改寫入 App 快取後跳系統分享選單（可存到下載、傳 LINE、存雲端硬碟等）
+const downloadBlob = async (blob: Blob, filename: string): Promise<void> => {
+    const { Capacitor } = await import('@capacitor/core');
+    if (Capacitor.isNativePlatform()) {
+        const [{ Filesystem, Directory }, { Share }] = await Promise.all([
+            import('@capacitor/filesystem'),
+            import('@capacitor/share')
+        ]);
+        const data = await blobToBase64(blob);
+        const written = await Filesystem.writeFile({ path: filename, data, directory: Directory.Cache });
+        await Share.share({ title: filename, files: [written.uri] });
+        return;
+    }
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -131,9 +151,9 @@ const downloadBlob = (blob: Blob, filename: string) => {
     URL.revokeObjectURL(url);
 };
 
-const exportCsv = (dates: Date[], filename: string) => {
+const exportCsv = async (dates: Date[], filename: string): Promise<void> => {
     const content = '\uFEFF' + buildCsvRows(dates).map(row => row.map(csvCell).join(',')).join('\r\n');
-    downloadBlob(new Blob([content], { type: 'text/csv;charset=utf-8;' }), filename);
+    await downloadBlob(new Blob([content], { type: 'text/csv;charset=utf-8;' }), filename);
 };
 
 /* ----------------------------- ICS（Google 日曆等） ----------------------------- */
@@ -316,9 +336,9 @@ const icsShiftLabel = (options: IcsExportOptions): string => {
     return (['M', 'P', 'N'] as WorkShiftType[]).filter(shift => shifts.includes(shift)).map(shift => labels[shift]).join('');
 };
 
-const exportIcs = (dates: Date[], filename: string, options: IcsExportOptions) => {
+const exportIcs = async (dates: Date[], filename: string, options: IcsExportOptions): Promise<void> => {
     const content = buildScheduleIcs(dates, options);
-    downloadBlob(new Blob([content], { type: 'text/calendar;charset=utf-8;' }), filename);
+    await downloadBlob(new Blob([content], { type: 'text/calendar;charset=utf-8;' }), filename);
 };
 
 /* --------------------------- Image DOM --------------------------- */
@@ -539,7 +559,7 @@ const exportJpg = async (months: { year: number; month: number }[], filename: st
     });
 
     const blob = await new Promise<Blob | null>(resolve => finalCanvas.toBlob(resolve, 'image/jpeg', 0.92));
-    if (blob) downloadBlob(blob, filename);
+    if (blob) await downloadBlob(blob, filename);
     void singleImage;
 };
 
@@ -554,7 +574,7 @@ export async function exportSchedule(format: ExportFormat, scope: ExportScope, y
         const years = new Set<number>();
         dates.forEach(d => { years.add(d.getFullYear() - 1); years.add(d.getFullYear()); years.add(d.getFullYear() + 1); });
         await ensureHolidayYears(Array.from(years));
-        exportIcs(dates, `四班三輪班表_${icsOptions.teams.join('')}班_${icsShiftLabel(icsOptions)}_${dateRange.startDate}_${dateRange.endDate}.ics`, icsOptions);
+        await exportIcs(dates, `四班三輪班表_${icsOptions.teams.join('')}班_${icsShiftLabel(icsOptions)}_${dateRange.startDate}_${dateRange.endDate}.ics`, icsOptions);
         return;
     }
     // 匯出前先確保該年度（含跨年度）假日資料已抓取
@@ -562,12 +582,12 @@ export async function exportSchedule(format: ExportFormat, scope: ExportScope, y
     if (scope === 'month') {
         const label = `${year}-${(month + 1).toString().padStart(2, '0')}`;
         if (format === 'csv') {
-            exportCsv(getDaysInMonth(year, month), `四班三輪班表_${label}.csv`);
+            await exportCsv(getDaysInMonth(year, month), `四班三輪班表_${label}.csv`);
             return;
         }
         if (format === 'ics') {
             if (!icsOptions) throw new Error('匯出 ICS 前請先選擇班別');
-            exportIcs(getDaysInMonth(year, month), `四班三輪班表_${icsOptions.teams.join('')}班_${icsShiftLabel(icsOptions)}_${label}.ics`, icsOptions);
+            await exportIcs(getDaysInMonth(year, month), `四班三輪班表_${icsOptions.teams.join('')}班_${icsShiftLabel(icsOptions)}_${label}.ics`, icsOptions);
             return;
         }
         const months = [{ year, month }];
@@ -581,10 +601,10 @@ export async function exportSchedule(format: ExportFormat, scope: ExportScope, y
             const dates: Date[] = [];
             for (let m = 0; m < 12; m++) dates.push(...getDaysInMonth(year, m));
             if (format === 'csv') {
-                exportCsv(dates, `四班三輪班表_${year}年度.csv`);
+                await exportCsv(dates, `四班三輪班表_${year}年度.csv`);
             } else {
                 if (!icsOptions) throw new Error('匯出 ICS 前請先選擇班別');
-                exportIcs(dates, `四班三輪班表_${icsOptions.teams.join('')}班_${icsShiftLabel(icsOptions)}_${year}年度.ics`, icsOptions);
+                await exportIcs(dates, `四班三輪班表_${icsOptions.teams.join('')}班_${icsShiftLabel(icsOptions)}_${year}年度.ics`, icsOptions);
             }
             return;
         }
