@@ -18,8 +18,12 @@ root.render(
 
 // Register service worker for PWA (vite-plugin-pwa virtual module)
 // Android App 內不註冊 SW，避免 WebView 快取舊版程式；並清掉先前註冊的
-if (Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(() => {});
+if (Capacitor.isNativePlatform() && 'serviceWorker' in navigator && navigator.serviceWorker.controller) {
+  // 舊版 SW 可能讓 WebView 一直跑舊程式：註銷、清快取、重載一次
+  Promise.all([
+    navigator.serviceWorker.getRegistrations().then(regs => Promise.all(regs.map(r => r.unregister()))),
+    'caches' in window ? caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))) : Promise.resolve()
+  ]).then(() => window.location.reload()).catch(() => {});
 }
 try {
   if (Capacitor.isNativePlatform()) throw new Error('native app: skip SW');
