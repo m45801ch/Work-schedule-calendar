@@ -4,7 +4,7 @@ import FilterPanel from './components/FilterPanel';
 import DayRow from './components/DayRow';
 import MonthGrid from './components/MonthGrid';
 import { getDaysInMonth, getDailyRoster, isTaiwanHoliday, getMakeupWorkday, ensureHolidayYears } from './utils/shiftLogic';
-import { exportSchedule, ExportFormat } from './utils/exportSchedule';
+import { exportSchedule, ExportFormat, IcsExportOptions, ExportDateRange } from './utils/exportSchedule';
 import { ShiftType, Team } from './types';
 import { SHIFT_COLORS } from './components/shiftStyles';
 
@@ -183,12 +183,16 @@ function App() {
         setFilterShift('all');
     };
 
-    const handleExportMonth = async (format: ExportFormat) => {
-        await exportSchedule(format, 'month', viewYear, viewMonth);
+    const handleExportMonth = async (format: ExportFormat, icsOptions?: IcsExportOptions) => {
+        await exportSchedule(format, 'month', viewYear, viewMonth, icsOptions);
     };
 
-    const handleExportYear = async (format: ExportFormat) => {
-        await exportSchedule(format, 'year', viewYear, viewMonth);
+    const handleExportYear = async (format: ExportFormat, icsOptions?: IcsExportOptions) => {
+        await exportSchedule(format, 'year', viewYear, viewMonth, icsOptions);
+    };
+
+    const handleExportRange = async (icsOptions: IcsExportOptions, dateRange: ExportDateRange) => {
+        await exportSchedule('ics', 'range', viewYear, viewMonth, icsOptions, dateRange);
     };
 
     return (
@@ -208,6 +212,7 @@ function App() {
                 onToggleView={() => setIsFullPage(prev => !prev)}
                 onExportMonth={handleExportMonth}
                 onExportYear={handleExportYear}
+                onExportRange={handleExportRange}
             >
                 <FilterPanel
                     isOpen={isFilterOpen}
