@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, Filter, ChevronLeft, ChevronRight, LayoutGrid, List, Download, FileText, CalendarDays, CalendarRange } from 'lucide-react';
-import { ExportFormat, IcsExportOptions, ExportDateRange, getDatesInRange } from '../utils/exportSchedule';
-import { getShiftForTeam } from '../utils/shiftLogic';
+import { ExportFormat, IcsExportOptions, ExportDateRange, WorkShiftType, getDatesInRange, buildShiftEvents } from '../utils/exportSchedule';
+import { isNativeApp, loadNativeCalendars, importEventsToNativeCalendar, NativeCalendarOption } from '../utils/nativeCalendar';
 import { Team } from '../types';
 
 interface HeaderProps {
@@ -31,6 +31,7 @@ const Header: React.FC<HeaderProps> = ({
     const [isExportOpen, setIsExportOpen] = useState(false);
     const [exportFormat, setExportFormat] = useState<ExportFormat>('jpg');
     const [icsTeams, setIcsTeams] = useState<Team[]>(['A']);
+    const [icsShifts, setIcsShifts] = useState<WorkShiftType[]>(['M', 'P', 'N']);
     const [icsIncludeRestDays, setIcsIncludeRestDays] = useState(false);
     const [icsReminder, setIcsReminder] = useState(false);
     const [isExporting, setIsExporting] = useState(false);
@@ -44,6 +45,10 @@ const Header: React.FC<HeaderProps> = ({
             endDate: `${year}-${pad(month + 1)}-${pad(lastDay)}`
         };
     }, [year, month]);
+    const [nativeCalendars, setNativeCalendars] = useState<NativeCalendarOption[]>([]);
+    const [nativeCalendarId, setNativeCalendarId] = useState('');
+    const [nativeStatus, setNativeStatus] = useState('');
+    const [nativeBusy, setNativeBusy] = useState(false);
     const [icsRange, setIcsRange] = useState<ExportDateRange>(monthRange);
     const [icsRangeTouched, setIcsRangeTouched] = useState(false);
     useEffect(() => {
@@ -52,6 +57,7 @@ const Header: React.FC<HeaderProps> = ({
 
     const icsOptions: IcsExportOptions = {
         teams: icsTeams,
+        shifts: icsShifts,
         includeRestDays: icsIncludeRestDays,
         reminderMinutes: icsReminder ? 60 : null
     };
@@ -59,18 +65,52 @@ const Header: React.FC<HeaderProps> = ({
     // 自訂區間預計筆數（日期無效時為 null，匯出按鈕會停用）
     const icsRangeEventCount = useMemo<number | null>(() => {
         try {
-            const dates = getDatesInRange(icsRange);
-            let count = 0;
-            dates.forEach(date => {
-                icsTeams.forEach(team => {
-                    if (icsIncludeRestDays || getShiftForTeam(team, date) !== 'R') count++;
-                });
-            });
-            return count;
+            return buildShiftEvents(getDatesInRange(icsRange), icsOptions).length;
         } catch {
             return null;
         }
-    }, [icsRange, icsTeams, icsIncludeRestDays]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [icsRange, icsTeams, icsShifts, icsIncludeRestDays]);
+
+    const handleLoadNativeCalendars = async () => {
+        setNativeBusy(true);
+        setNativeStatus('正在讀取手機日曆清單…');
+        try {
+            const calendars = await loadNativeCalendars();
+            setNativeCalendars(calendars);
+            setNativeCalendarId(calendars[0]?.id ?? '');
+            setNativeStatus(calendars.length > 0
+                ? '選好目標日曆後按「一鍵寫入手機日曆」。選 Google 帳號的日曆會自動同步到 Google 日曆。'
+                : '找不到可寫入的日曆，請確認手機已登入 Google 帳號並開啟日曆同步。');
+        } catch (err) {
+            setNativeStatus(err instanceof Error ? err.message : '讀取日曆清單失敗');
+        } finally {
+            setNativeBusy(false);
+        }
+    };
+
+    const handleNativeImport = async () => {
+        if (!nativeCalendarId || icsRangeEventCount === null) return;
+        const target = nativeCalendars.find(cal => cal.id === nativeCalendarId);
+        const targetLabel = target ? `${target.title}${target.accountName ? `（${target.accountName}）` : ''}` : '選擇的日曆';
+        if (!window.confirm(`將把 ${icsRangeEventCount} 筆班表寫入「${targetLabel}」，已存在的相同班次會自動跳過。確定寫入？`)) return;
+        setNativeBusy(true);
+        setNativeStatus(`正在寫入 0/${icsRangeEventCount}，請不要關閉 App…`);
+        try {
+            const events = buildShiftEvents(getDatesInRange(icsRange), icsOptions);
+            const result = await importEventsToNativeCalendar(
+                nativeCalendarId,
+                events,
+                icsReminder ? 60 : null,
+                (done, total) => setNativeStatus(`正在寫入 ${done}/${total}，請不要關閉 App…`)
+            );
+            setNativeStatus(`寫入完成：新增 ${result.created} 筆、跳過已存在 ${result.skipped} 筆${result.failed > 0 ? `、失敗 ${result.failed} 筆（可再按一次補寫）` : ''}。`);
+        } catch (err) {
+            setNativeStatus(err instanceof Error ? err.message : '寫入失敗，請再試一次');
+        } finally {
+            setNativeBusy(false);
+        }
+    };
 
     const runExport = async (handler: (format: ExportFormat, icsOptions?: IcsExportOptions) => void | Promise<void>) => {
         if (isExporting) return;
@@ -251,6 +291,28 @@ const Header: React.FC<HeaderProps> = ({
                                                         </button>
                                                     ))}
                                                 </div>
+                                                <div className="text-[11px] text-gray-500 mt-2 mb-1">班次時段（可多選，至少選一種）</div>
+                                                <div className="grid grid-cols-3 gap-1">
+                                                    {([['M', '早班'], ['P', '中班'], ['N', '大夜']] as [WorkShiftType, string][]).map(([shift, label]) => (
+                                                        <button
+                                                            key={shift}
+                                                            type="button"
+                                                            aria-pressed={icsShifts.includes(shift)}
+                                                            onClick={() => setIcsShifts(prev =>
+                                                                prev.includes(shift)
+                                                                    ? (prev.length > 1 ? prev.filter(t => t !== shift) : prev)
+                                                                    : [...prev, shift]
+                                                            )}
+                                                            className={`text-xs font-bold py-1.5 rounded-lg border transition ${
+                                                                icsShifts.includes(shift)
+                                                                    ? 'bg-provence-purple text-white border-provence-purple'
+                                                                    : 'bg-white text-provence-purple border-provence-lavender hover:bg-provence-lavender'
+                                                            }`}
+                                                        >
+                                                            {label}
+                                                        </button>
+                                                    ))}
+                                                </div>
                                                 <div className="flex gap-3 mt-2 text-[11px] text-gray-600">
                                                     <label className="flex items-center gap-1 cursor-pointer">
                                                         <input
@@ -299,6 +361,46 @@ const Header: React.FC<HeaderProps> = ({
                                                             ? '日期區間無效，請檢查起訖日（最多 5 年）'
                                                             : `自訂區間預計匯出 ${icsRangeEventCount} 筆`}
                                                     </div>
+                                                    {isNativeApp() && (
+                                                        <div className="mt-2 border-t border-provence-lavender pt-2">
+                                                            <div className="text-[11px] text-gray-500 mb-1">App 一鍵寫入（依上方班別與日期區間）</div>
+                                                            {nativeCalendars.length === 0 ? (
+                                                                <button
+                                                                    type="button"
+                                                                    disabled={nativeBusy}
+                                                                    onClick={handleLoadNativeCalendars}
+                                                                    className="w-full text-xs font-bold py-1.5 rounded-lg border bg-white text-provence-purple border-provence-lavender hover:bg-provence-lavender disabled:opacity-50"
+                                                                >
+                                                                    載入手機日曆清單
+                                                                </button>
+                                                            ) : (
+                                                                <>
+                                                                    <select
+                                                                        value={nativeCalendarId}
+                                                                        onChange={(e) => setNativeCalendarId(e.target.value)}
+                                                                        className="w-full border border-provence-lavender rounded-lg px-1.5 py-1.5 text-xs text-gray-700 outline-none focus:ring-2 focus:ring-provence-purple"
+                                                                    >
+                                                                        {nativeCalendars.map(cal => (
+                                                                            <option key={cal.id} value={cal.id}>
+                                                                                {cal.title}{cal.accountName ? `（${cal.accountName}）` : ''}
+                                                                            </option>
+                                                                        ))}
+                                                                    </select>
+                                                                    <button
+                                                                        type="button"
+                                                                        disabled={nativeBusy || !nativeCalendarId || icsRangeEventCount === null}
+                                                                        onClick={handleNativeImport}
+                                                                        className="mt-1 w-full text-xs font-bold py-1.5 rounded-lg border bg-provence-purple text-white border-provence-purple disabled:opacity-50"
+                                                                    >
+                                                                        一鍵寫入手機日曆
+                                                                    </button>
+                                                                </>
+                                                            )}
+                                                            {nativeStatus && (
+                                                                <div className="text-[11px] mt-1 leading-snug text-gray-500">{nativeStatus}</div>
+                                                            )}
+                                                        </div>
+                                                    )}
                                                 </div>
                                             </div>
                                         )}
