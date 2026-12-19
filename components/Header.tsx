@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
-import { Calendar, Filter, ChevronLeft, ChevronRight, LayoutGrid, List, Download, FileText, CalendarDays } from 'lucide-react';
-import { ExportFormat } from '../utils/exportSchedule';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Calendar, Filter, ChevronLeft, ChevronRight, LayoutGrid, List, Download, FileText, CalendarDays, CalendarRange } from 'lucide-react';
+import { ExportFormat, IcsExportOptions, ExportDateRange, getDatesInRange } from '../utils/exportSchedule';
+import { getShiftForTeam } from '../utils/shiftLogic';
+import { Team } from '../types';
 
 interface HeaderProps {
     year: number;
@@ -14,8 +16,9 @@ interface HeaderProps {
     onToggleFilter: () => void;
     isFullPage: boolean;
     onToggleView: () => void;
-    onExportMonth: (format: ExportFormat) => void;
-    onExportYear: (format: ExportFormat) => void;
+    onExportMonth: (format: ExportFormat, icsOptions?: IcsExportOptions) => void;
+    onExportYear: (format: ExportFormat, icsOptions?: IcsExportOptions) => void;
+    onExportRange: (icsOptions: IcsExportOptions, dateRange: ExportDateRange) => void;
     children?: React.ReactNode;
 }
 
@@ -23,17 +26,57 @@ const Header: React.FC<HeaderProps> = ({
     year, month, onYearChange, onMonthChange, onJumpToToday,
     onPrevMonth, onNextMonth,
     isFilterOpen, onToggleFilter, isFullPage, onToggleView,
-    onExportMonth, onExportYear, children
+    onExportMonth, onExportYear, onExportRange, children
 }) => {
     const [isExportOpen, setIsExportOpen] = useState(false);
     const [exportFormat, setExportFormat] = useState<ExportFormat>('jpg');
+    const [icsTeams, setIcsTeams] = useState<Team[]>(['A']);
+    const [icsIncludeRestDays, setIcsIncludeRestDays] = useState(false);
+    const [icsReminder, setIcsReminder] = useState(false);
     const [isExporting, setIsExporting] = useState(false);
 
-    const runExport = async (handler: (format: ExportFormat) => void | Promise<void>) => {
+    // ICS 自訂日期區間：預設為目前檢視月份，使用者改過後就不再跟著月份跳動
+    const monthRange = useMemo<ExportDateRange>(() => {
+        const pad = (n: number) => n.toString().padStart(2, '0');
+        const lastDay = new Date(year, month + 1, 0).getDate();
+        return {
+            startDate: `${year}-${pad(month + 1)}-01`,
+            endDate: `${year}-${pad(month + 1)}-${pad(lastDay)}`
+        };
+    }, [year, month]);
+    const [icsRange, setIcsRange] = useState<ExportDateRange>(monthRange);
+    const [icsRangeTouched, setIcsRangeTouched] = useState(false);
+    useEffect(() => {
+        if (!icsRangeTouched) setIcsRange(monthRange);
+    }, [monthRange, icsRangeTouched]);
+
+    const icsOptions: IcsExportOptions = {
+        teams: icsTeams,
+        includeRestDays: icsIncludeRestDays,
+        reminderMinutes: icsReminder ? 60 : null
+    };
+
+    // 自訂區間預計筆數（日期無效時為 null，匯出按鈕會停用）
+    const icsRangeEventCount = useMemo<number | null>(() => {
+        try {
+            const dates = getDatesInRange(icsRange);
+            let count = 0;
+            dates.forEach(date => {
+                icsTeams.forEach(team => {
+                    if (icsIncludeRestDays || getShiftForTeam(team, date) !== 'R') count++;
+                });
+            });
+            return count;
+        } catch {
+            return null;
+        }
+    }, [icsRange, icsTeams, icsIncludeRestDays]);
+
+    const runExport = async (handler: (format: ExportFormat, icsOptions?: IcsExportOptions) => void | Promise<void>) => {
         if (isExporting) return;
         setIsExporting(true);
         try {
-            await handler(exportFormat);
+            await handler(exportFormat, exportFormat === 'ics' ? icsOptions : undefined);
         } finally {
             setIsExporting(false);
             setIsExportOpen(false);
@@ -166,8 +209,8 @@ const Header: React.FC<HeaderProps> = ({
                                         {/* Export format selector */}
                                         <div className="px-2 py-1">
                                             <div className="text-[11px] text-gray-500 mb-1">檔案格式</div>
-                                            <div className="grid grid-cols-3 gap-1">
-                                                {(['jpg', 'pdf', 'csv'] as ExportFormat[]).map(fmt => (
+                                            <div className="grid grid-cols-4 gap-1">
+                                                {(['jpg', 'pdf', 'csv', 'ics'] as ExportFormat[]).map(fmt => (
                                                     <button
                                                         key={fmt}
                                                         type="button"
@@ -183,6 +226,82 @@ const Header: React.FC<HeaderProps> = ({
                                                 ))}
                                             </div>
                                         </div>
+
+                                        {exportFormat === 'ics' && (
+                                            <div className="px-2 py-1">
+                                                <div className="text-[11px] text-gray-500 mb-1">匯入 Google 日曆用，班別可多選（至少選一班）</div>
+                                                <div className="grid grid-cols-4 gap-1">
+                                                    {(['A', 'B', 'C', 'D'] as Team[]).map(team => (
+                                                        <button
+                                                            key={team}
+                                                            type="button"
+                                                            aria-pressed={icsTeams.includes(team)}
+                                                            onClick={() => setIcsTeams(prev =>
+                                                                prev.includes(team)
+                                                                    ? (prev.length > 1 ? prev.filter(t => t !== team) : prev)
+                                                                    : [...prev, team]
+                                                            )}
+                                                            className={`text-xs font-bold py-1.5 rounded-lg border transition ${
+                                                                icsTeams.includes(team)
+                                                                    ? 'bg-provence-purple text-white border-provence-purple'
+                                                                    : 'bg-white text-provence-purple border-provence-lavender hover:bg-provence-lavender'
+                                                            }`}
+                                                        >
+                                                            {team}班
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                                <div className="flex gap-3 mt-2 text-[11px] text-gray-600">
+                                                    <label className="flex items-center gap-1 cursor-pointer">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={icsIncludeRestDays}
+                                                            onChange={(e) => setIcsIncludeRestDays(e.target.checked)}
+                                                        />
+                                                        含休假
+                                                    </label>
+                                                    <label className="flex items-center gap-1 cursor-pointer">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={icsReminder}
+                                                            onChange={(e) => setIcsReminder(e.target.checked)}
+                                                        />
+                                                        上班前 1 小時提醒
+                                                    </label>
+                                                </div>
+                                                <div className="mt-2">
+                                                    <div className="text-[11px] text-gray-500 mb-1">自訂日期區間（含起訖日，最多 5 年）</div>
+                                                    <div className="grid grid-cols-2 gap-1">
+                                                        <label className="text-[11px] text-gray-500">
+                                                            開始
+                                                            <input
+                                                                type="date"
+                                                                value={icsRange.startDate}
+                                                                onChange={(e) => { setIcsRangeTouched(true); setIcsRange(prev => ({ ...prev, startDate: e.target.value })); }}
+                                                                className="mt-0.5 w-full border border-provence-lavender rounded-lg px-1.5 py-1 text-xs text-gray-700 outline-none focus:ring-2 focus:ring-provence-purple"
+                                                            />
+                                                        </label>
+                                                        <label className="text-[11px] text-gray-500">
+                                                            結束
+                                                            <input
+                                                                type="date"
+                                                                value={icsRange.endDate}
+                                                                onChange={(e) => { setIcsRangeTouched(true); setIcsRange(prev => ({ ...prev, endDate: e.target.value })); }}
+                                                                className="mt-0.5 w-full border border-provence-lavender rounded-lg px-1.5 py-1 text-xs text-gray-700 outline-none focus:ring-2 focus:ring-provence-purple"
+                                                            />
+                                                        </label>
+                                                    </div>
+                                                    <div className="text-[11px] mt-1 leading-snug text-gray-500">
+                                                        手機匯入：Google 日曆 App 不能匯入檔案，請用手機瀏覽器開 calendar.google.com 並切換「電腦版網站」，到「設定 → 匯入與匯出」選剛下載的 .ics；匯入後手機 App 會同步顯示。
+                                                    </div>
+                                                    <div className="text-[11px] mt-1 text-gray-500">
+                                                        {icsRangeEventCount === null
+                                                            ? '日期區間無效，請檢查起訖日（最多 5 年）'
+                                                            : `自訂區間預計匯出 ${icsRangeEventCount} 筆`}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
 
                                         <button
                                             disabled={isExporting}
@@ -200,6 +319,25 @@ const Header: React.FC<HeaderProps> = ({
                                             <CalendarDays className="w-4 h-4 mr-2 text-provence-purple" />
                                             匯出年度班表
                                         </button>
+                                        {exportFormat === 'ics' && (
+                                            <button
+                                                disabled={isExporting || icsRangeEventCount === null}
+                                                onClick={async () => {
+                                                    if (isExporting || icsRangeEventCount === null) return;
+                                                    setIsExporting(true);
+                                                    try {
+                                                        await onExportRange(icsOptions, icsRange);
+                                                    } finally {
+                                                        setIsExporting(false);
+                                                        setIsExportOpen(false);
+                                                    }
+                                                }}
+                                                className="w-full text-left text-sm px-2 py-2 rounded-lg hover:bg-provence-lavender flex items-center text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                                            >
+                                                <CalendarRange className="w-4 h-4 mr-2 text-provence-purple" />
+                                                匯出自訂區間班表
+                                            </button>
+                                        )}
                                         {isExporting && (
                                             <div className="text-[11px] text-provence-purple px-2 py-1">
                                                 正在產生檔案，請稍候…
