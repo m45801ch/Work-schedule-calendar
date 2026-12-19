@@ -6,8 +6,12 @@ import html2canvas from 'html2canvas';
 
 export type ExportFormat = 'csv' | 'pdf' | 'jpg' | 'ics';
 
+export type WorkShiftType = Exclude<ShiftType, 'R'>;
+
 export interface IcsExportOptions {
     teams: Team[];
+    // 要匯出的班次時段（早班 M／中班 P／大夜 N），未指定時三種全匯出；休假由 includeRestDays 控制
+    shifts?: WorkShiftType[];
     includeRestDays?: boolean;
     reminderMinutes?: number | null;
 }
@@ -184,8 +188,65 @@ const foldIcsLine = (line: string): string => {
     return parts.join('\r\n ');
 };
 
+
+export interface ShiftEvent {
+    team: Team;
+    shift: ShiftType;
+    title: string;
+    start: Date;
+    end: Date;
+    isAllDay: boolean;
+    description: string;
+    uid: string;
+}
+
+// ICS 匯出與 App 一鍵寫入共用：把日期＋班別選項展開成事件清單
+export const buildShiftEvents = (dates: Date[], options: IcsExportOptions): ShiftEvent[] => {
+    const { teams, shifts, includeRestDays = false } = options;
+    const selectedTeams = TEAMS.filter(team => teams.includes(team));
+    if (selectedTeams.length === 0) throw new Error('請至少選擇一個班別');
+    const selectedShifts = shifts ?? (['M', 'P', 'N'] as WorkShiftType[]);
+    if (selectedShifts.length === 0) throw new Error('請至少選擇一個班次時段');
+    const events: ShiftEvent[] = [];
+    dates.forEach(date => {
+        selectedTeams.forEach(team => {
+            const shift = getShiftForTeam(team, date);
+            if (shift === 'R' && !includeRestDays) return;
+            if (shift !== 'R' && !selectedShifts.includes(shift)) return;
+            const holiday = isTaiwanHoliday(date) || getMakeupWorkday(date);
+            const description = [
+                `四班三輪值班表（${team}班）`,
+                holiday ? `當日：${holiday}` : ''
+            ].filter(Boolean).join('\n');
+            if (shift === 'R') {
+                events.push({
+                    team, shift,
+                    title: `${team}班 休假`,
+                    start: new Date(date.getFullYear(), date.getMonth(), date.getDate()),
+                    end: addDays(date, 1),
+                    isAllDay: true,
+                    description,
+                    uid: `${team}-${formatIcsDate(date)}-${shift}@work-schedule-calendar`
+                });
+            } else {
+                const time = SHIFT_TIMES[shift];
+                events.push({
+                    team, shift,
+                    title: `${team}班 ${SHIFT_LABELS[shift]}`,
+                    start: new Date(date.getFullYear(), date.getMonth(), date.getDate(), time.startHour),
+                    end: new Date(date.getFullYear(), date.getMonth(), date.getDate() + time.endDayOffset, time.endHour),
+                    isAllDay: false,
+                    description,
+                    uid: `${team}-${formatIcsDate(date)}-${shift}@work-schedule-calendar`
+                });
+            }
+        });
+    });
+    return events;
+};
+
 export const buildScheduleIcs = (dates: Date[], options: IcsExportOptions): string => {
-    const { teams, includeRestDays = false, reminderMinutes = null } = options;
+    const { teams, reminderMinutes = null } = options;
     const selectedTeams = TEAMS.filter(team => teams.includes(team));
     if (selectedTeams.length === 0) throw new Error('匯出 ICS 前請至少選擇一個班別');
     const calendarName = selectedTeams.length === TEAMS.length
@@ -211,56 +272,48 @@ export const buildScheduleIcs = (dates: Date[], options: IcsExportOptions): stri
         'END:VTIMEZONE'
     ];
 
-    dates.forEach(date => {
-      selectedTeams.forEach(team => {
-        const shift = getShiftForTeam(team, date);
-        if (shift === 'R' && !includeRestDays) return;
-
-        const holiday = isTaiwanHoliday(date) || getMakeupWorkday(date);
-        const description = [
-            `四班三輪值班表（${team}班）`,
-            holiday ? `當日：${holiday}` : ''
-        ].filter(Boolean).join('\n');
-
+    buildShiftEvents(dates, options).forEach(event => {
         lines.push(
             'BEGIN:VEVENT',
-            `UID:${team}-${formatIcsDate(date)}-${shift}@work-schedule-calendar`,
+            `UID:${event.uid}`,
             `DTSTAMP:${stamp}`
         );
-
-        if (shift === 'R') {
+        if (event.isAllDay) {
             lines.push(
-                `DTSTART;VALUE=DATE:${formatIcsDate(date)}`,
-                `DTEND;VALUE=DATE:${formatIcsDate(addDays(date, 1))}`,
-                `SUMMARY:${escapeIcsText(`${team}班 休假`)}`
+                `DTSTART;VALUE=DATE:${formatIcsDate(event.start)}`,
+                `DTEND;VALUE=DATE:${formatIcsDate(event.end)}`,
+                `SUMMARY:${escapeIcsText(event.title)}`
             );
         } else {
-            const time = SHIFT_TIMES[shift];
             lines.push(
-                `DTSTART;TZID=Asia/Taipei:${formatIcsDateTime(date, time.startHour)}`,
-                `DTEND;TZID=Asia/Taipei:${formatIcsDateTime(addDays(date, time.endDayOffset), time.endHour)}`,
-                `SUMMARY:${escapeIcsText(`${team}班 ${SHIFT_LABELS[shift]}`)}`
+                `DTSTART;TZID=Asia/Taipei:${formatIcsDateTime(event.start, event.start.getHours())}`,
+                `DTEND;TZID=Asia/Taipei:${formatIcsDateTime(event.end, event.end.getHours())}`,
+                `SUMMARY:${escapeIcsText(event.title)}`
             );
             if (reminderMinutes !== null && reminderMinutes > 0) {
                 lines.push(
                     'BEGIN:VALARM',
                     'ACTION:DISPLAY',
                     `TRIGGER:-PT${reminderMinutes}M`,
-                    `DESCRIPTION:${escapeIcsText(`${team}班 ${SHIFT_LABELS[shift]}即將開始`)}`,
+                    `DESCRIPTION:${escapeIcsText(`${event.title}即將開始`)}`,
                     'END:VALARM'
                 );
             }
         }
-
         lines.push(
-            `DESCRIPTION:${escapeIcsText(description)}`,
+            `DESCRIPTION:${escapeIcsText(event.description)}`,
             'END:VEVENT'
         );
-      });
     });
 
     lines.push('END:VCALENDAR');
     return lines.map(foldIcsLine).join('\r\n') + '\r\n';
+};
+
+const icsShiftLabel = (options: IcsExportOptions): string => {
+    const labels: Record<WorkShiftType, string> = { M: '早', P: '中', N: '夜' };
+    const shifts = options.shifts ?? (['M', 'P', 'N'] as WorkShiftType[]);
+    return (['M', 'P', 'N'] as WorkShiftType[]).filter(shift => shifts.includes(shift)).map(shift => labels[shift]).join('');
 };
 
 const exportIcs = (dates: Date[], filename: string, options: IcsExportOptions) => {
@@ -501,7 +554,7 @@ export async function exportSchedule(format: ExportFormat, scope: ExportScope, y
         const years = new Set<number>();
         dates.forEach(d => { years.add(d.getFullYear() - 1); years.add(d.getFullYear()); years.add(d.getFullYear() + 1); });
         await ensureHolidayYears(Array.from(years));
-        exportIcs(dates, `四班三輪班表_${icsOptions.teams.join('')}班_${dateRange.startDate}_${dateRange.endDate}.ics`, icsOptions);
+        exportIcs(dates, `四班三輪班表_${icsOptions.teams.join('')}班_${icsShiftLabel(icsOptions)}_${dateRange.startDate}_${dateRange.endDate}.ics`, icsOptions);
         return;
     }
     // 匯出前先確保該年度（含跨年度）假日資料已抓取
@@ -514,7 +567,7 @@ export async function exportSchedule(format: ExportFormat, scope: ExportScope, y
         }
         if (format === 'ics') {
             if (!icsOptions) throw new Error('匯出 ICS 前請先選擇班別');
-            exportIcs(getDaysInMonth(year, month), `四班三輪班表_${icsOptions.teams.join('')}班_${label}.ics`, icsOptions);
+            exportIcs(getDaysInMonth(year, month), `四班三輪班表_${icsOptions.teams.join('')}班_${icsShiftLabel(icsOptions)}_${label}.ics`, icsOptions);
             return;
         }
         const months = [{ year, month }];
@@ -531,7 +584,7 @@ export async function exportSchedule(format: ExportFormat, scope: ExportScope, y
                 exportCsv(dates, `四班三輪班表_${year}年度.csv`);
             } else {
                 if (!icsOptions) throw new Error('匯出 ICS 前請先選擇班別');
-                exportIcs(dates, `四班三輪班表_${icsOptions.teams.join('')}班_${year}年度.ics`, icsOptions);
+                exportIcs(dates, `四班三輪班表_${icsOptions.teams.join('')}班_${icsShiftLabel(icsOptions)}_${year}年度.ics`, icsOptions);
             }
             return;
         }
