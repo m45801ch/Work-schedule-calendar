@@ -74,7 +74,7 @@ const Header: React.FC<HeaderProps> = ({
         if (icsRangeEventCount === null) return;
         if (!window.confirm(`將把 ${icsRangeEventCount} 筆班表寫入手機預設日曆，已存在的相同班次會自動跳過。確定寫入？`)) return;
         setNativeBusy(true);
-        setNativeStatus('正在檢查日曆權限…');
+        setNativeStatus('正在寫入，請不要關閉 App…');
         try {
             const events = buildShiftEvents(getDatesInRange(icsRange), icsOptions);
             const result = await importEventsToNativeCalendar(
@@ -223,7 +223,7 @@ const Header: React.FC<HeaderProps> = ({
                                         <div className="text-xs font-bold text-provence-darkPurple px-2 py-0.5 flex items-center">
                                             <Download className="w-3.5 h-3.5 mr-1" />
                                             匯出班表
-                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.1.6</span>
+                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.1.7</span>
                                         </div>
 
                                         {/* Export format selector */}
