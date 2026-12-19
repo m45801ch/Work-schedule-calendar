@@ -21,14 +21,38 @@ const loadPlugin = async () => {
     return CapacitorCalendar;
 };
 
+
+// 原生呼叫加逾時，避免權限視窗沒跳出時畫面無限卡在「讀取中」
+const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
+    Promise.race([
+        promise,
+        new Promise<T>((_, reject) =>
+            setTimeout(() => reject(new Error(`${label}逾時。請到系統「設定 → 應用程式 → 四班三輪值班表 → 權限」，把「日曆」改成允許後再試一次。`)), ms)
+        )
+    ]);
+
+const isGranted = (state: unknown): boolean => String(state).toLowerCase() === 'granted';
+
+// 先查現有權限，已允許就不再跳請求；未允許才請求（大小寫都接受）
+const ensureCalendarPermission = async (plugin: Awaited<ReturnType<typeof loadPlugin>>): Promise<void> => {
+    try {
+        const states = await withTimeout(plugin.checkAllPermissions(), 8000, '檢查日曆權限');
+        const record = states as unknown as Record<string, unknown>;
+        const read = record['readCalendar'];
+        const write = record['writeCalendar'];
+        if (isGranted(read) && isGranted(write)) return;
+    } catch { /* 查不到就走請求流程 */ }
+    const { result } = await withTimeout(plugin.requestFullCalendarAccess(), 30000, '請求日曆權限');
+    if (!isGranted(result)) {
+        throw new Error('未取得日曆權限。請到系統「設定 → 應用程式 → 四班三輪值班表 → 權限」，把「日曆」改成允許後再試一次。');
+    }
+};
+
 // 取得日曆權限並列出可寫入的日曆（Google 帳號的日曆排前面，方便選對同步目標）
 export const loadNativeCalendars = async (): Promise<NativeCalendarOption[]> => {
     const plugin = await loadPlugin();
-    const { result } = await plugin.requestFullCalendarAccess();
-    if (result !== 'granted') {
-        throw new Error('未取得日曆權限，請在系統設定允許本 App 存取日曆後再試');
-    }
-    const { calendars } = await plugin.listCalendars();
+    await ensureCalendarPermission(plugin);
+    const { calendars } = await withTimeout(plugin.listCalendars(), 15000, '讀取日曆清單');
     return calendars
         .filter(cal => cal.allowsContentModifications !== false)
         .map(cal => ({
@@ -59,10 +83,7 @@ export const importEventsToNativeCalendar = async (
     onProgress?: (done: number, total: number) => void
 ): Promise<NativeImportResult> => {
     const plugin = await loadPlugin();
-    const { result } = await plugin.requestFullCalendarAccess();
-    if (result !== 'granted') {
-        throw new Error('未取得日曆權限，請在系統設定允許本 App 存取日曆後再試');
-    }
+    await ensureCalendarPermission(plugin);
     if (events.length === 0) return { created: 0, skipped: 0, failed: 0 };
 
     const from = Math.min(...events.map(e => e.start.getTime())) - 86400000;
