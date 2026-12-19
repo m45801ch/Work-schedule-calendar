@@ -55,7 +55,7 @@ jobs:
 
       - name: 打包 Release APK
         working-directory: android
-        run: ./gradlew assembleRelease
+        run: chmod +x gradlew && ./gradlew assembleRelease
 
       - name: 整理 APK 檔名
         run: |
