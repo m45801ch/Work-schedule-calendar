@@ -16,13 +16,13 @@ export interface NativeImportResult {
 // 只有 Android／iOS App 內才有原生日曆可寫；網站與 PWA 回傳 false
 export const isNativeApp = (): boolean => Capacitor.isNativePlatform();
 
+// Ionic 官方 @capacitor/calendar（先前社群插件在真機上權限流程卡住，改用官方）
 const loadPlugin = async () => {
-    const { CapacitorCalendar } = await import('@ebarooni/capacitor-calendar');
-    return CapacitorCalendar;
+    const { Calendar } = await import('@capacitor/calendar');
+    return Calendar;
 };
 
-
-// 原生呼叫加逾時，避免權限視窗沒跳出時畫面無限卡在「讀取中」
+// 原生呼叫加逾時，避免畫面無限卡在「讀取中」
 const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
     Promise.race([
         promise,
@@ -33,48 +33,37 @@ const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promis
 
 const isGranted = (state: unknown): boolean => String(state).toLowerCase() === 'granted';
 
-// 先查現有權限，已允許就不再跳請求；未允許才請求（大小寫都接受）
-const ensureCalendarPermission = async (plugin: Awaited<ReturnType<typeof loadPlugin>>, onStatus?: (msg: string) => void): Promise<void> => {
+const ensureCalendarPermission = async (
+    plugin: Awaited<ReturnType<typeof loadPlugin>>,
+    onStatus?: (msg: string) => void
+): Promise<void> => {
     onStatus?.('正在檢查日曆權限…');
     try {
-        const states = await withTimeout(plugin.checkAllPermissions(), 5000, '檢查日曆權限');
-        const record = states as unknown as Record<string, unknown>;
-        const read = record['readCalendar'];
-        const write = record['writeCalendar'];
-        if (isGranted(read) && isGranted(write)) return;
+        const status = await withTimeout(plugin.checkPermissions(), 5000, '檢查日曆權限');
+        if (isGranted(status.readCalendar) && isGranted(status.writeCalendar)) return;
     } catch { /* 查不到就走請求流程 */ }
     onStatus?.('正在請求日曆權限，請在跳出的視窗按允許…');
-    const { result } = await withTimeout(plugin.requestFullCalendarAccess(), 20000, '請求日曆權限');
-    if (!isGranted(result)) {
+    const status = await withTimeout(plugin.requestPermissions(), 20000, '請求日曆權限');
+    if (!isGranted(status.readCalendar) || !isGranted(status.writeCalendar)) {
         throw new Error('未取得日曆權限。請到系統「設定 → 應用程式 → 四班三輪值班表 → 權限」，把「日曆」改成允許後再試一次。');
     }
 };
 
-// 取得日曆權限並列出可寫入的日曆（Google 帳號的日曆排前面，方便選對同步目標）
+// 列出可寫入的日曆（主要日曆排前面，通常是 Google 帳號的預設日曆）
 export const loadNativeCalendars = async (onStatus?: (msg: string) => void): Promise<NativeCalendarOption[]> => {
     const plugin = await loadPlugin();
-    let calendars;
-    try {
-        // 已手動允許權限時直接讀清單，跳過可能卡住的權限請求流程
-        onStatus?.('正在讀取手機日曆清單…');
-        ({ calendars } = await withTimeout(plugin.listCalendars(), 10000, '讀取日曆清單'));
-        if (!calendars || calendars.length === 0) throw new Error('empty');
-    } catch {
-        await ensureCalendarPermission(plugin, onStatus);
-        onStatus?.('正在讀取手機日曆清單…');
-        ({ calendars } = await withTimeout(plugin.listCalendars(), 10000, '讀取日曆清單'));
-    }
+    await ensureCalendarPermission(plugin, onStatus);
+    onStatus?.('正在讀取手機日曆清單…');
+    const { calendars } = await withTimeout(plugin.listCalendars(), 10000, '讀取日曆清單');
     return calendars
-        .filter(cal => cal.allowsContentModifications !== false)
         .map(cal => ({
             id: cal.id,
-            title: cal.title || cal.internalTitle || '未命名日曆',
-            accountName: cal.accountName
+            title: cal.displayName || cal.name || '未命名日曆',
+            accountName: cal.isPrimary ? '主要日曆' : null,
+            isPrimary: !!cal.isPrimary
         }))
-        .sort((a, b) => {
-            const score = (cal: NativeCalendarOption) => (cal.accountName?.includes('@') ? 0 : 1);
-            return score(a) - score(b);
-        });
+        .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
+        .map(({ id, title, accountName }) => ({ id, title, accountName }));
 };
 
 const dateKey = (title: string, date: Date): string =>
@@ -85,7 +74,7 @@ const utcDateKey = (title: string, time: number): string => {
     return `${title}|${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
 };
 
-// 逐筆寫入手機日曆；寫入前先查目標日曆在區間內的既有事件，
+// 逐筆寫入手機日曆；寫入前先查區間內的既有事件，
 // 標題＋日期相同就跳過，避免重複匯入越匯越多。
 export const importEventsToNativeCalendar = async (
     calendarId: string,
@@ -99,12 +88,18 @@ export const importEventsToNativeCalendar = async (
 
     const from = Math.min(...events.map(e => e.start.getTime())) - 86400000;
     const to = Math.max(...events.map(e => e.end.getTime())) + 86400000;
-    const { result: existing } = await plugin.listEventsInRange({ from, to, calendarIds: [calendarId] });
     const existingKeys = new Set<string>();
-    existing.forEach(ev => {
-        existingKeys.add(dateKey(ev.title, new Date(ev.startDate)));
-        existingKeys.add(utcDateKey(ev.title, ev.startDate));
-    });
+    try {
+        const { events: existing } = await withTimeout(
+            plugin.findEvents({ startDate: from, endDate: to }), 30000, '查詢既有事件');
+        existing
+            .filter(ev => !ev.calendarId || ev.calendarId === calendarId)
+            .forEach(ev => {
+                if (!ev.title) return;
+                existingKeys.add(dateKey(ev.title, new Date(ev.startDate)));
+                existingKeys.add(utcDateKey(ev.title, ev.startDate));
+            });
+    } catch { /* 查不到既有事件就直接寫入 */ }
 
     let created = 0;
     let skipped = 0;
@@ -118,12 +113,11 @@ export const importEventsToNativeCalendar = async (
                 await plugin.createEvent({
                     calendarId,
                     title: event.title,
-                    description: event.description,
+                    notes: event.description,
                     startDate: event.start.getTime(),
                     endDate: event.end.getTime(),
                     isAllDay: event.isAllDay,
-                    uid: event.uid,
-                    alerts: !event.isAllDay && reminderMinutes ? [reminderMinutes] : undefined
+                    firstReminderMinutes: !event.isAllDay && reminderMinutes ? reminderMinutes : undefined
                 });
                 created++;
                 existingKeys.add(dateKey(event.title, event.start));
