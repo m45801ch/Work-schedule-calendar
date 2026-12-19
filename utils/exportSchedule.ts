@@ -2,7 +2,6 @@ import { getDaysInMonth, getDailyRoster, getShiftForTeam, isTaiwanHoliday, getMa
 import { TEAMS, WEEKDAY_NAMES } from '../constants';
 import { ShiftType, Team } from '../types';
 import { jsPDF } from 'jspdf';
-import html2canvas from 'html2canvas';
 
 export type ExportFormat = 'csv' | 'pdf' | 'jpg' | 'ics';
 
@@ -341,154 +340,85 @@ const exportIcs = async (dates: Date[], filename: string, options: IcsExportOpti
     await downloadBlob(new Blob([content], { type: 'text/calendar;charset=utf-8;' }), filename);
 };
 
-/* --------------------------- Image DOM --------------------------- */
-
-const buildMonthElement = (year: number, month: number): HTMLElement => {
-    const now = new Date();
-    const root = document.createElement('div');
-    root.style.width = '1000px';
-    root.style.boxSizing = 'border-box';
-    root.style.padding = '24px';
-    root.style.background = '#ffffff';
-    root.style.color = '#111827';
-    root.style.fontFamily = '"Noto Sans TC", "Microsoft JhengHei", sans-serif';
-
-    const title = document.createElement('div');
-    title.textContent = '四班三輪值班表';
-    title.style.fontSize = '26px';
-    title.style.fontWeight = '700';
-    title.style.marginBottom = '4px';
-    root.appendChild(title);
-
-    const subtitle = document.createElement('div');
-    subtitle.textContent = `${year}年 ${month + 1}月`;
-    subtitle.style.fontSize = '16px';
-    subtitle.style.color = '#4b5563';
-    subtitle.style.marginBottom = '12px';
-    root.appendChild(subtitle);
-
-    const table = document.createElement('table');
-    table.style.width = '100%';
-    table.style.borderCollapse = 'collapse';
-    table.style.tableLayout = 'fixed';
-
-    const thead = document.createElement('thead');
-    const headRow = document.createElement('tr');
-    ['日期', '星期', '假日', '早班 08-16', '中班 16-00', '夜班 00-08', '休假', 'A班', 'B班', 'C班', 'D班'].forEach((text, idx) => {
-        const th = document.createElement('th');
-        th.textContent = text;
-        th.style.padding = '6px 4px';
-        th.style.fontSize = '13px';
-        th.style.fontWeight = '700';
-        th.style.background = '#ede9fe';
-        th.style.border = '1px solid #c4b5fd';
-        th.style.width = idx === 2 ? '14%' : idx === 0 ? '11%' : idx === 1 ? '7%' : idx < 7 ? '10%' : '7%';
-        headRow.appendChild(th);
-    });
-    thead.appendChild(headRow);
-    table.appendChild(thead);
-
-    const tbody = document.createElement('tbody');
+// 直接用 canvas 畫月曆表格：html2canvas 在 Android WebView 放大字體下
+// 表格線與文字會錯位被切，改手繪可確保對齊
+const renderMonthCanvas = async (year: number, month: number, scale: number): Promise<HTMLCanvasElement> => {
     const days = getDaysInMonth(year, month);
-    days.forEach(date => {
+    const now = new Date();
+    const W = 1000;
+    const pad = 24;
+    const titleH = 84;
+    const headH = 30;
+    const rowH = 26;
+    const H = pad + titleH + headH + rowH * days.length + pad;
+    const canvas = document.createElement('canvas');
+    canvas.width = W * scale;
+    canvas.height = H * scale;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return canvas;
+    ctx.scale(scale, scale);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    ctx.textBaseline = 'middle';
+
+    ctx.fillStyle = '#111827';
+    ctx.font = '700 26px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('四班三輪值班表', pad, pad + 16);
+    ctx.font = '16px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    ctx.fillStyle = '#4b5563';
+    ctx.fillText(`${year}年 ${month + 1}月`, pad, pad + 48);
+
+    const headers = ['日期', '星期', '假日', '早班 08-16', '中班 16-00', '夜班 00-08', '休假', 'A班', 'B班', 'C班', 'D班'];
+    const widths = [0.11, 0.07, 0.14, 0.10, 0.10, 0.10, 0.10, 0.07, 0.07, 0.07, 0.07];
+    const tableW = W - pad * 2;
+    const xs: number[] = [];
+    let acc = pad;
+    widths.forEach(w => { xs.push(acc); acc += w * tableW; });
+    const colW = widths.map(w => w * tableW);
+    const tableY = pad + titleH;
+
+    const cell = (col: number, y: number, h: number, text: string, bg: string, color: string, font: string, border: string) => {
+        ctx.fillStyle = bg;
+        ctx.fillRect(xs[col], y, colW[col], h);
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(xs[col] + 0.5, y + 0.5, colW[col] - 1, h - 1);
+        ctx.fillStyle = color;
+        ctx.font = font;
+        ctx.textAlign = 'center';
+        ctx.fillText(text, xs[col] + colW[col] / 2, y + h / 2 + 1);
+    };
+
+    headers.forEach((text, i) =>
+        cell(i, tableY, headH, text, '#ede9fe', '#111827', '700 13px "Noto Sans TC", sans-serif', '#c4b5fd'));
+
+    days.forEach((date, r) => {
+        const y = tableY + headH + r * rowH;
         const roster = getDailyRoster(date);
         const dow = date.getDay();
         const holiday = isTaiwanHoliday(date) || getMakeupWorkday(date);
-        const isToday =
-            date.getDate() === now.getDate() &&
-            date.getMonth() === now.getMonth() &&
-            date.getFullYear() === now.getFullYear();
+        const isToday = date.getDate() === now.getDate() && date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
+        const rowBg = isToday ? '#fef9c3' : '#ffffff';
+        const baseFont = '13px "Noto Sans TC", sans-serif';
+        const boldFont = '700 13px "Noto Sans TC", sans-serif';
 
-        const tr = document.createElement('tr');
-        if (isToday) tr.style.background = '#fef9c3';
+        cell(0, y, rowH, `${month + 1}/${date.getDate()}`, rowBg,
+            holiday || dow === 0 ? '#b91c1c' : dow === 6 ? '#15803d' : '#111827', boldFont, '#e5e7eb');
+        cell(1, y, rowH, WEEKDAY_NAMES[dow], rowBg, '#374151', baseFont, '#e5e7eb');
+        cell(2, y, rowH, holiday || '', rowBg, '#b91c1c', '11px "Noto Sans TC", sans-serif', '#e5e7eb');
 
-        // 日期
-        const dateTd = document.createElement('td');
-        dateTd.textContent = `${month + 1}/${date.getDate()}`;
-        dateTd.style.padding = '5px 4px';
-        dateTd.style.fontSize = '13px';
-        dateTd.style.textAlign = 'center';
-        dateTd.style.border = '1px solid #e5e7eb';
-        dateTd.style.fontWeight = '700';
-        dateTd.style.color = holiday || dow === 0 ? '#b91c1c' : dow === 6 ? '#15803d' : '#111827';
-        tr.appendChild(dateTd);
-
-        // 星期
-        const weekTd = document.createElement('td');
-        weekTd.textContent = WEEKDAY_NAMES[dow];
-        weekTd.style.padding = '5px 4px';
-        weekTd.style.fontSize = '13px';
-        weekTd.style.textAlign = 'center';
-        weekTd.style.border = '1px solid #e5e7eb';
-        weekTd.style.color = '#374151';
-        tr.appendChild(weekTd);
-
-        // 假日
-        const holidayTd = document.createElement('td');
-        holidayTd.textContent = holiday || '';
-        holidayTd.style.padding = '5px 4px';
-        holidayTd.style.fontSize = '11px';
-        holidayTd.style.textAlign = 'center';
-        holidayTd.style.border = '1px solid #e5e7eb';
-        holidayTd.style.color = '#b91c1c';
-        tr.appendChild(holidayTd);
-
-        // 早班 / 中班 / 夜班 / 休假（人員班別，文字固定用該班別顏色）
-        (['M', 'P', 'N', 'R'] as ShiftType[]).forEach(shift => {
-            const td = document.createElement('td');
+        (['M', 'P', 'N', 'R'] as ShiftType[]).forEach((shift, i) => {
             const teams = roster[shift];
-            td.textContent = teams.join(' ') || '-';
-            td.style.padding = '5px 4px';
-            td.style.fontSize = '13px';
-            td.style.textAlign = 'center';
-            td.style.fontWeight = '700';
-            td.style.color = teams.length > 0 ? TEAM_TEXT[teams[0]] : '#000000';
-            td.style.background = SHIFT_BG[shift];
-            td.style.border = SHIFT_BORDER;
-            tr.appendChild(td);
+            cell(3 + i, y, rowH, teams.join(' ') || '-', SHIFT_BG[shift],
+                teams.length > 0 ? TEAM_TEXT[teams[0]] : '#000000', boldFont, '#6b7280');
         });
-
-        // A / B / C / D 班狀態（文字固定用該班別顏色）
-        TEAMS.forEach(team => {
+        TEAMS.forEach((team, i) => {
             const shift = getShiftForTeam(team, date);
-            const td = document.createElement('td');
-            td.textContent = SHIFT_SHORT_LABELS[shift];
-            td.style.padding = '5px 4px';
-            td.style.fontSize = '13px';
-            td.style.textAlign = 'center';
-            td.style.fontWeight = '700';
-            td.style.color = TEAM_TEXT[team];
-            td.style.background = SHIFT_BG[shift];
-            td.style.border = SHIFT_BORDER;
-            tr.appendChild(td);
+            cell(7 + i, y, rowH, SHIFT_SHORT_LABELS[shift], SHIFT_BG[shift], TEAM_TEXT[team], boldFont, '#6b7280');
         });
-
-        tbody.appendChild(tr);
     });
-    table.appendChild(tbody);
-    root.appendChild(table);
-
-    return root;
-};
-
-const renderElementCanvas = async (el: HTMLElement, scale: number): Promise<HTMLCanvasElement> => {
-    const holder = document.createElement('div');
-    holder.style.position = 'fixed';
-    holder.style.left = '-10000px';
-    holder.style.top = '0';
-    holder.style.background = '#ffffff';
-    holder.appendChild(el);
-    document.body.appendChild(holder);
-    try {
-        return await html2canvas(el, { scale, backgroundColor: '#ffffff', logging: false, useCORS: true });
-    } finally {
-        document.body.removeChild(holder);
-    }
-};
-
-const renderMonthCanvas = async (year: number, month: number, scale: number) => {
-    const el = buildMonthElement(year, month);
-    return renderElementCanvas(el, scale);
+    return canvas;
 };
 
 const waitFonts = async () => {
@@ -527,7 +457,7 @@ const exportPdf = async (months: { year: number; month: number }[], filename: st
         pdf.addImage(data, 'JPEG', x, margin, w, h);
     }
 
-    pdf.save(filename);
+    await downloadBlob(pdf.output('blob'), filename);
 };
 
 /* ----------------------------- JPG ----------------------------- */
