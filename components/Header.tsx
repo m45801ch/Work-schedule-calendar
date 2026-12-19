@@ -240,22 +240,22 @@ const Header: React.FC<HeaderProps> = ({
                                         className="fixed inset-0 z-40"
                                         onClick={() => setIsExportOpen(false)}
                                     />
-                                    <div className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-1rem))] max-h-[calc(100dvh-9rem)] overflow-y-auto overscroll-contain touch-pan-y bg-white rounded-xl shadow-xl border border-provence-lavender p-2 z-50">
-                                        <div className="text-xs font-bold text-provence-darkPurple px-2 py-1 flex items-center">
+                                    <div className="fixed left-1/2 top-[11.5rem] sm:top-[10rem] -translate-x-1/2 w-[min(21rem,calc(100vw-1rem))] max-h-[calc(100dvh-12rem)] overflow-y-auto overscroll-contain touch-pan-y bg-white rounded-xl shadow-xl border border-provence-lavender p-2 z-50">
+                                        <div className="text-xs font-bold text-provence-darkPurple px-2 py-0.5 flex items-center">
                                             <Download className="w-3.5 h-3.5 mr-1" />
                                             匯出班表
                                         </div>
 
                                         {/* Export format selector */}
-                                        <div className="px-2 py-1">
-                                            <div className="text-[11px] text-gray-500 mb-1">檔案格式</div>
+                                        <div className="px-2 py-0.5">
+                                            <div className="text-[10px] leading-tight text-gray-500 mb-0.5">檔案格式</div>
                                             <div className="grid grid-cols-4 gap-1">
                                                 {(['jpg', 'pdf', 'csv', 'ics'] as ExportFormat[]).map(fmt => (
                                                     <button
                                                         key={fmt}
                                                         type="button"
                                                         onClick={() => setExportFormat(fmt)}
-                                                        className={`text-xs font-bold py-1.5 rounded-lg border transition ${
+                                                        className={`text-xs font-bold py-1 rounded-lg border transition ${
                                                             exportFormat === fmt
                                                                 ? 'bg-provence-purple text-white border-provence-purple'
                                                                 : 'bg-white text-provence-purple border-provence-lavender hover:bg-provence-lavender'
@@ -268,8 +268,8 @@ const Header: React.FC<HeaderProps> = ({
                                         </div>
 
                                         {exportFormat === 'ics' && (
-                                            <div className="px-2 py-1">
-                                                <div className="text-[11px] text-gray-500 mb-1">匯入 Google 日曆用，班別可多選（至少選一班）</div>
+                                            <div className="px-2 py-0.5">
+                                                <div className="text-[10px] leading-tight text-gray-500 mb-0.5">班別（可多選，至少選一班）</div>
                                                 <div className="grid grid-cols-4 gap-1">
                                                     {(['A', 'B', 'C', 'D'] as Team[]).map(team => (
                                                         <button
@@ -281,7 +281,7 @@ const Header: React.FC<HeaderProps> = ({
                                                                     ? (prev.length > 1 ? prev.filter(t => t !== team) : prev)
                                                                     : [...prev, team]
                                                             )}
-                                                            className={`text-xs font-bold py-1.5 rounded-lg border transition ${
+                                                            className={`text-xs font-bold py-1 rounded-lg border transition ${
                                                                 icsTeams.includes(team)
                                                                     ? 'bg-provence-purple text-white border-provence-purple'
                                                                     : 'bg-white text-provence-purple border-provence-lavender hover:bg-provence-lavender'
@@ -291,7 +291,7 @@ const Header: React.FC<HeaderProps> = ({
                                                         </button>
                                                     ))}
                                                 </div>
-                                                <div className="text-[11px] text-gray-500 mt-2 mb-1">班次時段（可多選，至少選一種）</div>
+                                                <div className="text-[10px] leading-tight text-gray-500 mt-2 mb-0.5">班次時段（可多選，至少一種）</div>
                                                 <div className="grid grid-cols-3 gap-1">
                                                     {([['M', '早班'], ['P', '中班'], ['N', '大夜']] as [WorkShiftType, string][]).map(([shift, label]) => (
                                                         <button
@@ -303,7 +303,7 @@ const Header: React.FC<HeaderProps> = ({
                                                                     ? (prev.length > 1 ? prev.filter(t => t !== shift) : prev)
                                                                     : [...prev, shift]
                                                             )}
-                                                            className={`text-xs font-bold py-1.5 rounded-lg border transition ${
+                                                            className={`text-xs font-bold py-1 rounded-lg border transition ${
                                                                 icsShifts.includes(shift)
                                                                     ? 'bg-provence-purple text-white border-provence-purple'
                                                                     : 'bg-white text-provence-purple border-provence-lavender hover:bg-provence-lavender'
@@ -313,7 +313,7 @@ const Header: React.FC<HeaderProps> = ({
                                                         </button>
                                                     ))}
                                                 </div>
-                                                <div className="flex gap-3 mt-2 text-[11px] text-gray-600">
+                                                <div className="flex gap-3 mt-2 text-[10px] leading-tight text-gray-600">
                                                     <label className="flex items-center gap-1 cursor-pointer">
                                                         <input
                                                             type="checkbox"
@@ -332,9 +332,9 @@ const Header: React.FC<HeaderProps> = ({
                                                     </label>
                                                 </div>
                                                 <div className="mt-2">
-                                                    <div className="text-[11px] text-gray-500 mb-1">自訂日期區間（含起訖日，最多 5 年）</div>
+                                                    <div className="text-[10px] leading-tight text-gray-500 mb-0.5">自訂日期區間（含起訖日，最多 5 年）</div>
                                                     <div className="grid grid-cols-2 gap-1">
-                                                        <label className="text-[11px] text-gray-500">
+                                                        <label className="text-[10px] leading-tight text-gray-500">
                                                             開始
                                                             <input
                                                                 type="date"
@@ -343,7 +343,7 @@ const Header: React.FC<HeaderProps> = ({
                                                                 className="mt-0.5 w-full border border-provence-lavender rounded-lg px-1.5 py-1 text-xs text-gray-700 outline-none focus:ring-2 focus:ring-provence-purple"
                                                             />
                                                         </label>
-                                                        <label className="text-[11px] text-gray-500">
+                                                        <label className="text-[10px] leading-tight text-gray-500">
                                                             結束
                                                             <input
                                                                 type="date"
@@ -354,24 +354,24 @@ const Header: React.FC<HeaderProps> = ({
                                                         </label>
                                                     </div>
                                                     {!isNativeApp() && (
-                                                    <div className="text-[11px] mt-1 leading-snug text-gray-500">
+                                                    <div className="text-[10px] leading-tight mt-1 leading-snug text-gray-500">
                                                         手機匯入：Google 日曆 App 不能匯入檔案，請用手機瀏覽器開 calendar.google.com 並切換「電腦版網站」，到「設定 → 匯入與匯出」選剛下載的 .ics；匯入後手機 App 會同步顯示。
                                                     </div>
                                                     )}
-                                                    <div className="text-[11px] mt-1 text-gray-500">
+                                                    <div className="text-[10px] leading-tight mt-1 text-gray-500">
                                                         {icsRangeEventCount === null
                                                             ? '日期區間無效，請檢查起訖日（最多 5 年）'
                                                             : `自訂區間預計匯出 ${icsRangeEventCount} 筆`}
                                                     </div>
                                                     {isNativeApp() && (
-                                                        <div className="mt-2 border-t border-provence-lavender pt-2">
-                                                            <div className="text-[11px] text-gray-500 mb-1">App 一鍵寫入（依上方班別與日期區間）</div>
+                                                        <div className="mt-1.5 border-t border-provence-lavender pt-1.5">
+                                                            <div className="text-[10px] leading-tight text-gray-500 mb-0.5">App 一鍵寫入（依上方班別與日期區間）</div>
                                                             {nativeCalendars.length === 0 ? (
                                                                 <button
                                                                     type="button"
                                                                     disabled={nativeBusy}
                                                                     onClick={handleLoadNativeCalendars}
-                                                                    className="w-full text-xs font-bold py-1.5 rounded-lg border bg-white text-provence-purple border-provence-lavender hover:bg-provence-lavender disabled:opacity-50"
+                                                                    className="w-full text-xs font-bold py-1 rounded-lg border bg-white text-provence-purple border-provence-lavender hover:bg-provence-lavender disabled:opacity-50"
                                                                 >
                                                                     載入手機日曆清單
                                                                 </button>
@@ -392,14 +392,14 @@ const Header: React.FC<HeaderProps> = ({
                                                                         type="button"
                                                                         disabled={nativeBusy || !nativeCalendarId || icsRangeEventCount === null}
                                                                         onClick={handleNativeImport}
-                                                                        className="mt-1 w-full text-xs font-bold py-1.5 rounded-lg border bg-provence-purple text-white border-provence-purple disabled:opacity-50"
+                                                                        className="mt-1 w-full text-xs font-bold py-1 rounded-lg border bg-provence-purple text-white border-provence-purple disabled:opacity-50"
                                                                     >
                                                                         一鍵寫入手機日曆
                                                                     </button>
                                                                 </>
                                                             )}
                                                             {nativeStatus && (
-                                                                <div className="text-[11px] mt-1 leading-snug text-gray-500">{nativeStatus}</div>
+                                                                <div className="text-[10px] leading-tight mt-1 leading-snug text-gray-500">{nativeStatus}</div>
                                                             )}
                                                         </div>
                                                     )}
@@ -410,17 +410,17 @@ const Header: React.FC<HeaderProps> = ({
                                         <button
                                             disabled={isExporting}
                                             onClick={() => runExport(onExportMonth)}
-                                            className="w-full text-left text-sm px-2 py-2 rounded-lg hover:bg-provence-lavender flex items-center text-gray-700 disabled:opacity-50 disabled:cursor-wait"
+                                            className="mt-1 w-full text-left text-xs font-bold px-2 py-1.5 rounded-lg border border-provence-purple/50 bg-provence-lavender/40 hover:bg-provence-lavender flex items-center text-gray-700 disabled:opacity-50 disabled:cursor-wait"
                                         >
-                                            <FileText className="w-4 h-4 mr-2 text-provence-purple" />
+                                            <FileText className="w-3.5 h-3.5 mr-1.5 text-provence-purple" />
                                             匯出選擇月份班表
                                         </button>
                                         <button
                                             disabled={isExporting}
                                             onClick={() => runExport(onExportYear)}
-                                            className="w-full text-left text-sm px-2 py-2 rounded-lg hover:bg-provence-lavender flex items-center text-gray-700 disabled:opacity-50 disabled:cursor-wait"
+                                            className="mt-1 w-full text-left text-xs font-bold px-2 py-1.5 rounded-lg border border-provence-purple/50 bg-provence-lavender/40 hover:bg-provence-lavender flex items-center text-gray-700 disabled:opacity-50 disabled:cursor-wait"
                                         >
-                                            <CalendarDays className="w-4 h-4 mr-2 text-provence-purple" />
+                                            <CalendarDays className="w-3.5 h-3.5 mr-1.5 text-provence-purple" />
                                             匯出年度班表
                                         </button>
                                         {exportFormat === 'ics' && (
@@ -436,14 +436,14 @@ const Header: React.FC<HeaderProps> = ({
                                                         setIsExportOpen(false);
                                                     }
                                                 }}
-                                                className="w-full text-left text-sm px-2 py-2 rounded-lg hover:bg-provence-lavender flex items-center text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                                                className="mt-1 w-full text-left text-xs font-bold px-2 py-1.5 rounded-lg border border-provence-purple/50 bg-provence-lavender/40 hover:bg-provence-lavender flex items-center text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
                                             >
-                                                <CalendarRange className="w-4 h-4 mr-2 text-provence-purple" />
+                                                <CalendarRange className="w-3.5 h-3.5 mr-1.5 text-provence-purple" />
                                                 匯出自訂區間班表
                                             </button>
                                         )}
                                         {isExporting && (
-                                            <div className="text-[11px] text-provence-purple px-2 py-1">
+                                            <div className="text-[10px] leading-tight text-provence-purple px-2 py-0.5">
                                                 正在產生檔案，請稍候…
                                             </div>
                                         )}
