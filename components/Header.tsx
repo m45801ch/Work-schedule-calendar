@@ -76,7 +76,7 @@ const Header: React.FC<HeaderProps> = ({
         setNativeBusy(true);
         setNativeStatus('正在讀取手機日曆清單…');
         try {
-            const calendars = await loadNativeCalendars();
+            const calendars = await loadNativeCalendars(msg => setNativeStatus(msg));
             setNativeCalendars(calendars);
             setNativeCalendarId(calendars[0]?.id ?? '');
             setNativeStatus(calendars.length > 0
