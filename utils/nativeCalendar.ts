@@ -93,7 +93,6 @@ export const importEventsToNativeCalendar = async (
         const { events: existing } = await withTimeout(
             plugin.findEvents({ startDate: from, endDate: to }), 30000, '查詢既有事件');
         existing
-            .filter(ev => !ev.calendarId || ev.calendarId === calendarId)
             .forEach(ev => {
                 if (!ev.title) return;
                 existingKeys.add(dateKey(ev.title, new Date(ev.startDate)));
@@ -111,7 +110,7 @@ export const importEventsToNativeCalendar = async (
         } else {
             try {
                 await plugin.createEvent({
-                    calendarId,
+                    ...(calendarId ? { calendarId } : {}),
                     title: event.title,
                     notes: event.description,
                     startDate: event.start.getTime(),
