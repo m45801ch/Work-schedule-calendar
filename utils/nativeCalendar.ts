@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { Calendar } from '@capacitor/calendar';
 import { ShiftEvent } from './exportSchedule';
 
 export interface NativeCalendarOption {
@@ -16,11 +17,8 @@ export interface NativeImportResult {
 // 只有 Android／iOS App 內才有原生日曆可寫；網站與 PWA 回傳 false
 export const isNativeApp = (): boolean => Capacitor.isNativePlatform();
 
-// Ionic 官方 @capacitor/calendar（先前社群插件在真機上權限流程卡住，改用官方）
-const loadPlugin = async () => {
-    const { Calendar } = await import('@capacitor/calendar');
-    return Calendar;
-};
+// Ionic 官方 @capacitor/calendar；靜態載入避免 WebView 動態 chunk 卡住
+const loadPlugin = async () => Calendar;
 
 // 原生呼叫加逾時，避免畫面無限卡在「讀取中」
 const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
