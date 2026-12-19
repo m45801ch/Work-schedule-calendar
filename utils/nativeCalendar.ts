@@ -34,25 +34,36 @@ const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promis
 const isGranted = (state: unknown): boolean => String(state).toLowerCase() === 'granted';
 
 // 先查現有權限，已允許就不再跳請求；未允許才請求（大小寫都接受）
-const ensureCalendarPermission = async (plugin: Awaited<ReturnType<typeof loadPlugin>>): Promise<void> => {
+const ensureCalendarPermission = async (plugin: Awaited<ReturnType<typeof loadPlugin>>, onStatus?: (msg: string) => void): Promise<void> => {
+    onStatus?.('正在檢查日曆權限…');
     try {
-        const states = await withTimeout(plugin.checkAllPermissions(), 8000, '檢查日曆權限');
+        const states = await withTimeout(plugin.checkAllPermissions(), 5000, '檢查日曆權限');
         const record = states as unknown as Record<string, unknown>;
         const read = record['readCalendar'];
         const write = record['writeCalendar'];
         if (isGranted(read) && isGranted(write)) return;
     } catch { /* 查不到就走請求流程 */ }
-    const { result } = await withTimeout(plugin.requestFullCalendarAccess(), 30000, '請求日曆權限');
+    onStatus?.('正在請求日曆權限，請在跳出的視窗按允許…');
+    const { result } = await withTimeout(plugin.requestFullCalendarAccess(), 20000, '請求日曆權限');
     if (!isGranted(result)) {
         throw new Error('未取得日曆權限。請到系統「設定 → 應用程式 → 四班三輪值班表 → 權限」，把「日曆」改成允許後再試一次。');
     }
 };
 
 // 取得日曆權限並列出可寫入的日曆（Google 帳號的日曆排前面，方便選對同步目標）
-export const loadNativeCalendars = async (): Promise<NativeCalendarOption[]> => {
+export const loadNativeCalendars = async (onStatus?: (msg: string) => void): Promise<NativeCalendarOption[]> => {
     const plugin = await loadPlugin();
-    await ensureCalendarPermission(plugin);
-    const { calendars } = await withTimeout(plugin.listCalendars(), 15000, '讀取日曆清單');
+    let calendars;
+    try {
+        // 已手動允許權限時直接讀清單，跳過可能卡住的權限請求流程
+        onStatus?.('正在讀取手機日曆清單…');
+        ({ calendars } = await withTimeout(plugin.listCalendars(), 10000, '讀取日曆清單'));
+        if (!calendars || calendars.length === 0) throw new Error('empty');
+    } catch {
+        await ensureCalendarPermission(plugin, onStatus);
+        onStatus?.('正在讀取手機日曆清單…');
+        ({ calendars } = await withTimeout(plugin.listCalendars(), 10000, '讀取日曆清單'));
+    }
     return calendars
         .filter(cal => cal.allowsContentModifications !== false)
         .map(cal => ({
