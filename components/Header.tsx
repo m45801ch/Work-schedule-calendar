@@ -114,7 +114,7 @@ const Header: React.FC<HeaderProps> = ({
                 icsReminder ? 60 : null,
                 (done, total) => setNativeStatus(`正在寫入 ${done}/${total}，請不要關閉 App…`)
             );
-            setNativeStatus(`寫入完成：新增 ${result.created} 筆、跳過已存在 ${result.skipped} 筆${result.failed > 0 ? `、失敗 ${result.failed} 筆（可再按一次補寫）` : ''}。請打開 Google 日曆確認有沒有同步。`);
+            setNativeStatus(`寫入完成：新增 ${result.created} 筆、跳過已存在 ${result.skipped} 筆${result.failed > 0 ? `、失敗 ${result.failed} 筆（可再按一次補寫）` : ''}。`);
         } catch (err) {
             setNativeStatus(err instanceof Error ? err.message : '寫入失敗，請再試一次');
         } finally {
@@ -272,7 +272,7 @@ const Header: React.FC<HeaderProps> = ({
                                         <div className="text-xs font-bold text-provence-darkPurple px-2 py-0.5 flex items-center">
                                             <Download className="w-3.5 h-3.5 mr-1" />
                                             匯出班表
-                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.2.0</span>
+                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.2.1</span>
                                         </div>
 
                                         {/* Export format selector */}
