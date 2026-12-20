@@ -272,7 +272,7 @@ const Header: React.FC<HeaderProps> = ({
                                         <div className="text-xs font-bold text-provence-darkPurple px-2 py-0.5 flex items-center">
                                             <Download className="w-3.5 h-3.5 mr-1" />
                                             匯出班表
-                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.2.4</span>
+                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.2.5</span>
                                         </div>
 
                                         {/* Export format selector */}
