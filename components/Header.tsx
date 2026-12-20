@@ -114,7 +114,7 @@ const Header: React.FC<HeaderProps> = ({
                 icsReminder ? 60 : null,
                 (done, total) => setNativeStatus(`正在寫入 ${done}/${total}，請不要關閉 App…`)
             );
-            setNativeStatus(`寫入完成（${result.calendarAccount ?? nativeCalendarLabel}）：新增 ${result.created} 筆、跳過 ${result.skipped} 筆${result.failed > 0 ? `、失敗 ${result.failed} 筆` : ''}。`);
+            setNativeStatus(`寫入完成（${result.calendarAccount ?? nativeCalendarLabel}）：新增 ${result.created} 筆、跳過 ${result.skipped} 筆、回查 ${result.verified ?? '?'} 筆${result.failed > 0 ? `、失敗 ${result.failed} 筆` : ''}。`);
         } catch (err) {
             setNativeStatus(err instanceof Error ? err.message : '寫入失敗，請再試一次');
         } finally {
@@ -272,7 +272,7 @@ const Header: React.FC<HeaderProps> = ({
                                         <div className="text-xs font-bold text-provence-darkPurple px-2 py-0.5 flex items-center">
                                             <Download className="w-3.5 h-3.5 mr-1" />
                                             匯出班表
-                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.2.3</span>
+                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.2.4</span>
                                         </div>
 
                                         {/* Export format selector */}
@@ -422,7 +422,7 @@ const Header: React.FC<HeaderProps> = ({
                                                                 >
                                                                     {nativeCalendars.length === 0 && <option value={0}>預設日曆</option>}
                                                                     {nativeCalendars.map(cal => (
-                                                                        <option key={cal.id} value={cal.id}>{cal.account}（{cal.title}）</option>
+                                                                        <option key={cal.id} value={cal.id}>{cal.account}{cal.sync === false ? '（未同步）' : ''}{cal.visible === false ? '（未顯示）' : ''}</option>
                                                                     ))}
                                                                 </select>
                                                             <button
