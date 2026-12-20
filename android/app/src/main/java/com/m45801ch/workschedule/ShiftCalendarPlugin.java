@@ -121,7 +121,9 @@ public class ShiftCalendarPlugin extends Plugin {
                     CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
                     CalendarContract.Calendars.ACCOUNT_NAME,
                     CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
-                    CalendarContract.Calendars.IS_PRIMARY
+                    CalendarContract.Calendars.IS_PRIMARY,
+                    CalendarContract.Calendars.SYNC_EVENTS,
+                    CalendarContract.Calendars.VISIBLE
                 };
                 JSArray calendars = new JSArray();
                 try (Cursor cursor = getContext().getContentResolver().query(
@@ -135,6 +137,8 @@ public class ShiftCalendarPlugin extends Plugin {
                             cal.put("title", cursor.getString(1));
                             cal.put("account", cursor.getString(2));
                             cal.put("primary", cursor.getInt(4) == 1);
+                            cal.put("sync", cursor.getInt(5) == 1);
+                            cal.put("visible", cursor.getInt(6) == 1);
                             calendars.put(cal);
                         }
                     }
@@ -157,6 +161,26 @@ public class ShiftCalendarPlugin extends Plugin {
             if (cursor != null && cursor.moveToFirst()) return cursor.getString(0);
         } catch (Exception ignored) {}
         return String.valueOf(calendarId);
+    }
+
+    private int countShiftEvents(long calendarId, long from, long to) {
+        int count = 0;
+        try (Cursor cursor = getContext().getContentResolver().query(
+                CalendarContract.Events.CONTENT_URI,
+                new String[] { CalendarContract.Events.TITLE },
+                CalendarContract.Events.CALENDAR_ID + " = ? AND "
+                    + CalendarContract.Events.DTSTART + " >= ? AND "
+                    + CalendarContract.Events.DTSTART + " < ? AND "
+                    + CalendarContract.Events.DELETED + " = 0",
+                new String[] { String.valueOf(calendarId), String.valueOf(from - 86400000L), String.valueOf(to + 86400000L) }, null)) {
+            if (cursor != null) {
+                while (cursor.moveToNext()) {
+                    String title = cursor.getString(0);
+                    if (title != null && title.matches("^[ABCD]班 (早班|中班|夜班|休假)$")) count++;
+                }
+            }
+        } catch (Exception ignored) {}
+        return count;
     }
 
     private long findDefaultCalendarId() {
@@ -252,6 +276,7 @@ public class ShiftCalendarPlugin extends Plugin {
                 result.put("created", created);
                 result.put("skipped", skipped);
                 result.put("failed", failed);
+                result.put("verified", countShiftEvents(calendarId, from, to));
                 call.resolve(result);
             } catch (Exception ex) {
                 call.reject("寫入失敗：" + ex.getMessage());
