@@ -128,6 +128,7 @@ public class ShiftCalendarPlugin extends Plugin {
                     if (cursor != null) {
                         while (cursor.moveToNext()) {
                             if (cursor.getInt(3) < CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR) continue;
+                            if (cursor.getInt(4) != 1) continue;
                             JSObject cal = new JSObject();
                             cal.put("id", cursor.getLong(0));
                             cal.put("title", cursor.getString(1));
@@ -144,6 +145,17 @@ public class ShiftCalendarPlugin extends Plugin {
                 call.reject("讀取日曆清單失敗：" + ex.getMessage());
             }
         }).start();
+    }
+
+    private String calendarAccount(long calendarId) {
+        try (Cursor cursor = getContext().getContentResolver().query(
+                CalendarContract.Calendars.CONTENT_URI,
+                new String[] { CalendarContract.Calendars.ACCOUNT_NAME },
+                CalendarContract.Calendars._ID + "=?",
+                new String[] { String.valueOf(calendarId) }, null)) {
+            if (cursor != null && cursor.moveToFirst()) return cursor.getString(0);
+        } catch (Exception ignored) {}
+        return String.valueOf(calendarId);
     }
 
     private long findDefaultCalendarId() {
@@ -235,6 +247,7 @@ public class ShiftCalendarPlugin extends Plugin {
                     }
                 }
                 JSObject result = new JSObject();
+                result.put("calendarAccount", calendarAccount(calendarId));
                 result.put("created", created);
                 result.put("skipped", skipped);
                 result.put("failed", failed);
