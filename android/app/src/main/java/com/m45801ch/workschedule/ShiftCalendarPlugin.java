@@ -222,6 +222,14 @@ public class ShiftCalendarPlugin extends Plugin {
                 long calendarId = call.getData().optLong("calendarId", 0L);
                 if (calendarId <= 0) calendarId = findDefaultCalendarId();
                 if (calendarId < 0) { call.reject("找不到可寫入的日曆，請確認手機已登入 Google 帳號並開啟日曆同步。"); return; }
+                // 確保目標日曆開啟同步與顯示，否則寫入後 Google 日曆看不到
+                try {
+                    ContentValues cv = new ContentValues();
+                    cv.put(CalendarContract.Calendars.SYNC_EVENTS, 1);
+                    cv.put(CalendarContract.Calendars.VISIBLE, 1);
+                    getContext().getContentResolver().update(
+                        ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, calendarId), cv, null, null);
+                } catch (Exception ignored) {}
 
                 long from = Long.MAX_VALUE, to = Long.MIN_VALUE;
                 for (int i = 0; i < events.length(); i++) {
