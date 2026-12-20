@@ -144,7 +144,6 @@ public class ShiftCalendarPlugin extends Plugin {
                     if (cursor != null) {
                         while (cursor.moveToNext()) {
                             if (cursor.getInt(3) < CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR) continue;
-                            if (cursor.getInt(4) != 1) continue;
                             JSObject cal = new JSObject();
                             cal.put("id", cursor.getLong(0));
                             cal.put("title", cursor.getString(1));
