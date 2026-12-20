@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, Filter, ChevronLeft, ChevronRight, LayoutGrid, List, Download, FileText, CalendarDays, CalendarRange } from 'lucide-react';
 import { ExportFormat, IcsExportOptions, ExportDateRange, WorkShiftType, getDatesInRange, buildShiftEvents } from '../utils/exportSchedule';
-import { isNativeApp, importEventsToNativeCalendar } from '../utils/nativeCalendar';
+import { isNativeApp, importEventsToNativeCalendar, deleteNativeShiftEvents } from '../utils/nativeCalendar';
 import { Team } from '../types';
 
 interface HeaderProps {
@@ -86,6 +86,24 @@ const Header: React.FC<HeaderProps> = ({
             setNativeStatus(`寫入完成：新增 ${result.created} 筆、跳過已存在 ${result.skipped} 筆${result.failed > 0 ? `、失敗 ${result.failed} 筆（可再按一次補寫）` : ''}。請打開 Google 日曆確認有沒有同步。`);
         } catch (err) {
             setNativeStatus(err instanceof Error ? err.message : '寫入失敗，請再試一次');
+        } finally {
+            setNativeBusy(false);
+        }
+    };
+
+    const handleNativeDelete = async () => {
+        if (icsRangeEventCount === null) return;
+        if (!window.confirm(`將移除 ${icsRange.startDate} 至 ${icsRange.endDate} 區間內、由本 App 寫入的班表行程（A/B/C/D班 早/中/夜/休假），其他行程不會動。確定移除？`)) return;
+        setNativeBusy(true);
+        setNativeStatus('正在移除區間內班表行程…');
+        try {
+            const dates = getDatesInRange(icsRange);
+            const from = dates[0];
+            const to = new Date(dates[dates.length - 1].getFullYear(), dates[dates.length - 1].getMonth(), dates[dates.length - 1].getDate() + 1);
+            const result = await deleteNativeShiftEvents(from, to);
+            setNativeStatus(`移除完成：共刪除 ${result.deleted} 筆班表行程。Google 日曆同步可能需要一點時間才會消失。`);
+        } catch (err) {
+            setNativeStatus(err instanceof Error ? err.message : '移除失敗，請再試一次');
         } finally {
             setNativeBusy(false);
         }
@@ -223,7 +241,7 @@ const Header: React.FC<HeaderProps> = ({
                                         <div className="text-xs font-bold text-provence-darkPurple px-2 py-0.5 flex items-center">
                                             <Download className="w-3.5 h-3.5 mr-1" />
                                             匯出班表
-                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.1.7</span>
+                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.1.8</span>
                                         </div>
 
                                         {/* Export format selector */}
@@ -353,6 +371,14 @@ const Header: React.FC<HeaderProps> = ({
                                                                 className="w-full text-xs font-bold py-1 rounded-lg border bg-provence-purple text-white border-provence-purple disabled:opacity-50"
                                                             >
                                                                 一鍵寫入手機預設日曆
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                disabled={nativeBusy || icsRangeEventCount === null}
+                                                                onClick={handleNativeDelete}
+                                                                className="mt-1 w-full text-xs font-bold py-1 rounded-lg border bg-white text-red-600 border-red-200 hover:bg-red-50 disabled:opacity-50"
+                                                            >
+                                                                移除區間內班表行程
                                                             </button>
                                                             {nativeStatus && (
                                                                 <div className="text-[10px] leading-tight mt-1 leading-snug text-gray-500">{nativeStatus}</div>
