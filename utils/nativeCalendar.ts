@@ -31,7 +31,7 @@ interface ShiftCalendarPlugin {
             reminderMinutes: number;
         }[];
     }): Promise<NativeImportResult>;
-    deleteEvents(options: { from: number; to: number; calendarId: number }): Promise<{ deleted: number }>;
+    deleteEvents(options: { from: number; to: number; calendarId: number }): Promise<{ deleted: number; calendarAccount?: string }>;
 }
 
 // App 內自製原生插件（ShiftCalendarPlugin.java），直接寫入預設日曆並去重
@@ -67,7 +67,7 @@ export const importEventsToNativeCalendar = async (
 };
 
 // 移除區間內本 App 寫入的班表行程（只刪 A/B/C/D班 早/中/夜/休假標題）
-export const deleteNativeShiftEvents = async (from: Date, to: Date, calendarId: number): Promise<{ deleted: number }> =>
+export const deleteNativeShiftEvents = async (from: Date, to: Date, calendarId: number): Promise<{ deleted: number; calendarAccount?: string }> =>
     ShiftCalendar.deleteEvents({ from: from.getTime(), to: to.getTime(), calendarId });
 
 export const loadNativeCalendars = async (): Promise<NativeCalendarOption[]> => {
