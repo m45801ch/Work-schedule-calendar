@@ -40,6 +40,66 @@ public class ShiftCalendarPlugin extends Plugin {
         }
     }
 
+    @PluginMethod
+    public void deleteEvents(PluginCall call) {
+        if (getPermissionState("readCalendar") == com.getcapacitor.PermissionState.GRANTED
+            && getPermissionState("writeCalendar") == com.getcapacitor.PermissionState.GRANTED) {
+            doDelete(call);
+        } else {
+            requestPermissionForAliases(new String[] { "readCalendar", "writeCalendar" }, call, "deleteEventsPermissionCallback");
+        }
+    }
+
+    @PermissionCallback
+    private void deleteEventsPermissionCallback(PluginCall call) {
+        if (getPermissionState("readCalendar") == com.getcapacitor.PermissionState.GRANTED
+            && getPermissionState("writeCalendar") == com.getcapacitor.PermissionState.GRANTED) {
+            doDelete(call);
+        } else {
+            call.reject("未取得日曆權限，請到系統設定允許 App 的日曆權限後再試。");
+        }
+    }
+
+    // 只刪本 App 寫入的班表行程（標題 A/B/C/D班 早班/中班/夜班/休假），不碰其他行程
+    private void doDelete(PluginCall call) {
+        new Thread(() -> {
+            try {
+                long from = call.getLong("from", 0L);
+                long to = call.getLong("to", 0L);
+                long calendarId = findDefaultCalendarId();
+                if (calendarId < 0) { call.reject("找不到可寫入的日曆。"); return; }
+                Uri.Builder builder = CalendarContract.Instances.CONTENT_URI.buildUpon();
+                ContentUris.appendId(builder, from);
+                ContentUris.appendId(builder, to);
+                String[] proj = { CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE };
+                java.util.List<Long> ids = new java.util.ArrayList<>();
+                try (Cursor cursor = getContext().getContentResolver().query(
+                        builder.build(), proj,
+                        CalendarContract.Instances.CALENDAR_ID + " = ?",
+                        new String[] { String.valueOf(calendarId) }, null)) {
+                    if (cursor != null) {
+                        while (cursor.moveToNext()) {
+                            String title = cursor.getString(1);
+                            if (title != null && title.matches("^[ABCD]班 (早班|中班|夜班|休假)$")) {
+                                ids.add(cursor.getLong(0));
+                            }
+                        }
+                    }
+                }
+                int deleted = 0;
+                for (long id : new java.util.HashSet<>(ids)) {
+                    Uri uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id);
+                    deleted += getContext().getContentResolver().delete(uri, null, null);
+                }
+                JSObject result = new JSObject();
+                result.put("deleted", deleted);
+                call.resolve(result);
+            } catch (Exception ex) {
+                call.reject("移除失敗：" + ex.getMessage());
+            }
+        }).start();
+    }
+
     @PermissionCallback
     private void writeEventsPermissionCallback(PluginCall call) {
         if (getPermissionState("readCalendar") == com.getcapacitor.PermissionState.GRANTED
