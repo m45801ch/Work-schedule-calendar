@@ -55,9 +55,7 @@ const Header: React.FC<HeaderProps> = ({
         loadNativeCalendars().then(cals => {
             setNativeCalendars(cals);
             setNativeCalendarId(prev => (cals.some(c => c.id === prev) ? prev : (cals[0]?.id ?? 0)));
-        }).catch(err => {
-            setNativeStatus(err instanceof Error ? `讀取日曆清單失敗：${err.message}` : '讀取日曆清單失敗，將使用預設日曆');
-        });
+        }).catch(() => {});
     }, [isExportOpen]);
     const nativeCalendarLabel = nativeCalendars.find(c => c.id === nativeCalendarId)?.account ?? '預設日曆';
     const [icsRange, setIcsRange] = useState<ExportDateRange>(monthRange);
@@ -126,15 +124,15 @@ const Header: React.FC<HeaderProps> = ({
 
     const handleNativeDelete = async () => {
         if (nativeEventCount === null) return;
-        if (!window.confirm(`將移除${nativeScopeLabel}內、由本 App 寫入的班表行程（A/B/C/D班 早/中/夜/休假），其他行程不會動。確定移除？`)) return;
+        if (!window.confirm(`將移除${nativeScopeLabel}內、${icsTeams.join('/')}班由本 App 寫入的班表行程（早/中/夜/休假），其他班別與行程不會動。確定移除？`)) return;
         setNativeBusy(true);
         setNativeStatus('正在移除班表行程…');
         try {
             const dates = getNativeDates();
             const from = dates[0];
             const to = new Date(dates[dates.length - 1].getFullYear(), dates[dates.length - 1].getMonth(), dates[dates.length - 1].getDate() + 1);
-            const result = await deleteNativeShiftEvents(from, to, nativeCalendarId);
-            setNativeStatus(`移除完成（${result.calendarAccount ?? nativeCalendarLabel}）：找到 ${result.found ?? result.deleted} 筆、刪除 ${result.deleted} 筆，同步後消失。`);
+            const result = await deleteNativeShiftEvents(from, to, nativeCalendarId, icsTeams);
+            setNativeStatus(`移除完成（${result.calendarAccount ?? nativeCalendarLabel}，${icsTeams.join('/')}班）：共刪除 ${result.deleted} 筆，同步後消失。`);
         } catch (err) {
             setNativeStatus(err instanceof Error ? err.message : '移除失敗，請再試一次');
         } finally {
@@ -147,8 +145,6 @@ const Header: React.FC<HeaderProps> = ({
         setIsExporting(true);
         try {
             await handler(exportFormat, exportFormat === 'ics' ? icsOptions : undefined);
-        } catch (err) {
-            window.alert(err instanceof Error ? err.message : '匯出失敗，請再試一次');
         } finally {
             setIsExporting(false);
             setIsExportOpen(false);
@@ -471,8 +467,6 @@ const Header: React.FC<HeaderProps> = ({
                                                     setIsExporting(true);
                                                     try {
                                                         await onExportRange(icsOptions, icsRange);
-                                                    } catch (err) {
-                                                        window.alert(err instanceof Error ? err.message : '匯出失敗，請再試一次');
                                                     } finally {
                                                         setIsExporting(false);
                                                         setIsExportOpen(false);
