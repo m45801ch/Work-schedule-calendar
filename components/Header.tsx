@@ -47,6 +47,7 @@ const Header: React.FC<HeaderProps> = ({
     }, [year, month]);
     const [nativeStatus, setNativeStatus] = useState('');
     const [nativeBusy, setNativeBusy] = useState(false);
+    const [nativeScope, setNativeScope] = useState<'range' | 'month' | 'year'>('range');
     const [icsRange, setIcsRange] = useState<ExportDateRange>(monthRange);
     const [icsRangeTouched, setIcsRangeTouched] = useState(false);
     useEffect(() => {
@@ -70,13 +71,33 @@ const Header: React.FC<HeaderProps> = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [icsRange, icsTeams, icsShifts, icsIncludeRestDays]);
 
+    // 一鍵寫入／移除的範圍：自訂區間、選擇月份、整年（下拉選單省版面）
+    const nativeScopeLabel = nativeScope === 'month'
+        ? `${year}年${month + 1}月整月`
+        : nativeScope === 'year'
+            ? `${year}年整年`
+            : `${icsRange.startDate} 至 ${icsRange.endDate}`;
+    const getNativeDates = (): Date[] => {
+        if (nativeScope === 'month') return getDatesInRange(monthRange);
+        if (nativeScope === 'year') return getDatesInRange({ startDate: `${year}-01-01`, endDate: `${year}-12-31` });
+        return getDatesInRange(icsRange);
+    };
+    const nativeEventCount = useMemo<number | null>(() => {
+        try {
+            return buildShiftEvents(getNativeDates(), icsOptions).length;
+        } catch {
+            return null;
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [nativeScope, icsRange, monthRange, year, icsTeams, icsShifts, icsIncludeRestDays]);
+
     const handleNativeImport = async () => {
-        if (icsRangeEventCount === null) return;
-        if (!window.confirm(`將把 ${icsRangeEventCount} 筆班表寫入手機預設日曆，已存在的相同班次會自動跳過。確定寫入？`)) return;
+        if (nativeEventCount === null) return;
+        if (!window.confirm(`將把${nativeScopeLabel}共 ${nativeEventCount} 筆班表寫入手機預設日曆，已存在的相同班次會自動跳過。確定寫入？`)) return;
         setNativeBusy(true);
         setNativeStatus('正在寫入，請不要關閉 App…');
         try {
-            const events = buildShiftEvents(getDatesInRange(icsRange), icsOptions);
+            const events = buildShiftEvents(getNativeDates(), icsOptions);
             const result = await importEventsToNativeCalendar(
                 '',
                 events,
@@ -92,12 +113,12 @@ const Header: React.FC<HeaderProps> = ({
     };
 
     const handleNativeDelete = async () => {
-        if (icsRangeEventCount === null) return;
-        if (!window.confirm(`將移除 ${icsRange.startDate} 至 ${icsRange.endDate} 區間內、由本 App 寫入的班表行程（A/B/C/D班 早/中/夜/休假），其他行程不會動。確定移除？`)) return;
+        if (nativeEventCount === null) return;
+        if (!window.confirm(`將移除${nativeScopeLabel}內、由本 App 寫入的班表行程（A/B/C/D班 早/中/夜/休假），其他行程不會動。確定移除？`)) return;
         setNativeBusy(true);
-        setNativeStatus('正在移除區間內班表行程…');
+        setNativeStatus('正在移除班表行程…');
         try {
-            const dates = getDatesInRange(icsRange);
+            const dates = getNativeDates();
             const from = dates[0];
             const to = new Date(dates[dates.length - 1].getFullYear(), dates[dates.length - 1].getMonth(), dates[dates.length - 1].getDate() + 1);
             const result = await deleteNativeShiftEvents(from, to);
@@ -241,7 +262,7 @@ const Header: React.FC<HeaderProps> = ({
                                         <div className="text-xs font-bold text-provence-darkPurple px-2 py-0.5 flex items-center">
                                             <Download className="w-3.5 h-3.5 mr-1" />
                                             匯出班表
-                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.1.8</span>
+                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.1.9</span>
                                         </div>
 
                                         {/* Export format selector */}
@@ -363,22 +384,33 @@ const Header: React.FC<HeaderProps> = ({
                                                     </div>
                                                     {isNativeApp() && (
                                                         <div className="mt-1.5 border-t border-provence-lavender pt-1.5">
-                                                            <div className="text-[10px] leading-tight text-gray-500 mb-0.5">App 一鍵寫入（依上方班別與日期區間）</div>
+                                                            <div className="flex items-center justify-between mb-0.5">
+                                                                <span className="text-[10px] leading-tight text-gray-500">App 一鍵寫入（依上方班別）</span>
+                                                                <select
+                                                                    value={nativeScope}
+                                                                    onChange={(e) => setNativeScope(e.target.value as 'range' | 'month' | 'year')}
+                                                                    className="border border-provence-lavender rounded-lg px-1 py-0.5 text-[11px] text-gray-700 outline-none focus:ring-2 focus:ring-provence-purple"
+                                                                >
+                                                                    <option value="range">自訂區間</option>
+                                                                    <option value="month">選擇月份</option>
+                                                                    <option value="year">整年</option>
+                                                                </select>
+                                                            </div>
                                                             <button
                                                                 type="button"
-                                                                disabled={nativeBusy || icsRangeEventCount === null}
+                                                                disabled={nativeBusy || nativeEventCount === null}
                                                                 onClick={handleNativeImport}
                                                                 className="w-full text-xs font-bold py-1 rounded-lg border bg-provence-purple text-white border-provence-purple disabled:opacity-50"
                                                             >
-                                                                一鍵寫入手機預設日曆
+                                                                一鍵寫入{nativeEventCount !== null ? `（${nativeEventCount} 筆）` : ''}
                                                             </button>
                                                             <button
                                                                 type="button"
-                                                                disabled={nativeBusy || icsRangeEventCount === null}
+                                                                disabled={nativeBusy || nativeEventCount === null}
                                                                 onClick={handleNativeDelete}
                                                                 className="mt-1 w-full text-xs font-bold py-1 rounded-lg border bg-white text-red-600 border-red-200 hover:bg-red-50 disabled:opacity-50"
                                                             >
-                                                                移除區間內班表行程
+                                                                移除{nativeScope === 'range' ? '區間' : nativeScope === 'month' ? '整月' : '整年'}班表行程
                                                             </button>
                                                             {nativeStatus && (
                                                                 <div className="text-[10px] leading-tight mt-1 leading-snug text-gray-500">{nativeStatus}</div>
