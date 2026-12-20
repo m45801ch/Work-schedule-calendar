@@ -132,7 +132,7 @@ const Header: React.FC<HeaderProps> = ({
             const from = dates[0];
             const to = new Date(dates[dates.length - 1].getFullYear(), dates[dates.length - 1].getMonth(), dates[dates.length - 1].getDate() + 1);
             const result = await deleteNativeShiftEvents(from, to, nativeCalendarId);
-            setNativeStatus(`移除完成：共刪除 ${result.deleted} 筆班表行程。Google 日曆同步可能需要一點時間才會消失。`);
+            setNativeStatus(`移除完成（${result.calendarAccount ?? nativeCalendarLabel}）：共刪除 ${result.deleted} 筆，同步後消失。`);
         } catch (err) {
             setNativeStatus(err instanceof Error ? err.message : '移除失敗，請再試一次');
         } finally {
@@ -272,7 +272,7 @@ const Header: React.FC<HeaderProps> = ({
                                         <div className="text-xs font-bold text-provence-darkPurple px-2 py-0.5 flex items-center">
                                             <Download className="w-3.5 h-3.5 mr-1" />
                                             匯出班表
-                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.2.2</span>
+                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.2.3</span>
                                         </div>
 
                                         {/* Export format selector */}
