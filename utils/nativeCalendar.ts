@@ -10,8 +10,17 @@ export interface NativeImportResult {
 // 只有 Android／iOS App 內才有原生日曆可寫；網站與 PWA 回傳 false
 export const isNativeApp = (): boolean => Capacitor.isNativePlatform();
 
+export interface NativeCalendarOption {
+    id: number;
+    title: string;
+    account: string;
+    primary: boolean;
+}
+
 interface ShiftCalendarPlugin {
+    listCalendars(): Promise<{ calendars: NativeCalendarOption[] }>;
     writeEvents(options: {
+        calendarId: number;
         events: {
             title: string;
             description: string;
@@ -21,14 +30,14 @@ interface ShiftCalendarPlugin {
             reminderMinutes: number;
         }[];
     }): Promise<NativeImportResult>;
-    deleteEvents(options: { from: number; to: number }): Promise<{ deleted: number }>;
+    deleteEvents(options: { from: number; to: number; calendarId: number }): Promise<{ deleted: number }>;
 }
 
 // App 內自製原生插件（ShiftCalendarPlugin.java），直接寫入預設日曆並去重
 const ShiftCalendar = registerPlugin<ShiftCalendarPlugin>('ShiftCalendar');
 
 export const importEventsToNativeCalendar = async (
-    _calendarId: string,
+    calendarId: number,
     events: ShiftEvent[],
     reminderMinutes: number | null,
     onProgress?: (done: number, total: number) => void
@@ -36,6 +45,7 @@ export const importEventsToNativeCalendar = async (
     if (events.length === 0) return { created: 0, skipped: 0, failed: 0 };
     onProgress?.(0, events.length);
     const result = await ShiftCalendar.writeEvents({
+        calendarId,
         events: events.map(e => ({
             title: e.title,
             description: e.description,
@@ -56,5 +66,10 @@ export const importEventsToNativeCalendar = async (
 };
 
 // 移除區間內本 App 寫入的班表行程（只刪 A/B/C/D班 早/中/夜/休假標題）
-export const deleteNativeShiftEvents = async (from: Date, to: Date): Promise<{ deleted: number }> =>
-    ShiftCalendar.deleteEvents({ from: from.getTime(), to: to.getTime() });
+export const deleteNativeShiftEvents = async (from: Date, to: Date, calendarId: number): Promise<{ deleted: number }> =>
+    ShiftCalendar.deleteEvents({ from: from.getTime(), to: to.getTime(), calendarId });
+
+export const loadNativeCalendars = async (): Promise<NativeCalendarOption[]> => {
+    const { calendars } = await ShiftCalendar.listCalendars();
+    return calendars.sort((a, b) => Number(b.primary) - Number(a.primary));
+};
