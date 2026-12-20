@@ -261,7 +261,7 @@ public class ShiftCalendarPlugin extends Plugin {
         int total = 0;
         try {
             android.content.ContentProviderResult[] results =
-                getContext().getContentResolver().applyBatch(CalendarContract.AUTHORITY, batch);
+                getContext().getContentResolver().applyBatch(CalendarContract.AUTHORITY, new ArrayList<>(batch));
             for (android.content.ContentProviderResult r : results) {
                 if (r != null && r.count > 0) total += r.count;
             }
@@ -377,7 +377,7 @@ public class ShiftCalendarPlugin extends Plugin {
                 .build());
             if (!e.allDay && e.reminder > 0) {
                 ops.add(ContentProviderOperation.newInsert(CalendarContract.Reminders.CONTENT_URI)
-                    .withValue(CalendarContract.Reminders.EVENT_ID, new ContentProviderOperation.BackReference(insertIndex))
+                    .withValueBackReference(CalendarContract.Reminders.EVENT_ID, insertIndex)
                     .withValue(CalendarContract.Reminders.MINUTES, e.reminder)
                     .withValue(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
                     .build());
@@ -385,7 +385,7 @@ public class ShiftCalendarPlugin extends Plugin {
         }
         try {
             android.content.ContentProviderResult[] results =
-                getContext().getContentResolver().applyBatch(CalendarContract.AUTHORITY, ops);
+                getContext().getContentResolver().applyBatch(CalendarContract.AUTHORITY, new ArrayList<>(ops));
             for (int idx : insertIndexes) {
                 android.content.ContentProviderResult r = results[idx];
                 if (r != null && r.uri != null) created++;
