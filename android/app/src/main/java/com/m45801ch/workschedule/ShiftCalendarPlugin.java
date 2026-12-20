@@ -66,7 +66,8 @@ public class ShiftCalendarPlugin extends Plugin {
             try {
                 long from = call.getLong("from", 0L);
                 long to = call.getLong("to", 0L);
-                long calendarId = findDefaultCalendarId();
+                long calendarId = call.getLong("calendarId", 0L);
+                if (calendarId <= 0) calendarId = findDefaultCalendarId();
                 if (calendarId < 0) { call.reject("找不到可寫入的日曆。"); return; }
                 Uri.Builder builder = CalendarContract.Instances.CONTENT_URI.buildUpon();
                 ContentUris.appendId(builder, from);
@@ -110,6 +111,41 @@ public class ShiftCalendarPlugin extends Plugin {
         }
     }
 
+    @PluginMethod
+    public void listCalendars(PluginCall call) {
+        new Thread(() -> {
+            try {
+                String[] projection = {
+                    CalendarContract.Calendars._ID,
+                    CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+                    CalendarContract.Calendars.ACCOUNT_NAME,
+                    CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
+                    CalendarContract.Calendars.IS_PRIMARY
+                };
+                JSArray calendars = new JSArray();
+                try (Cursor cursor = getContext().getContentResolver().query(
+                        CalendarContract.Calendars.CONTENT_URI, projection, null, null, null)) {
+                    if (cursor != null) {
+                        while (cursor.moveToNext()) {
+                            if (cursor.getInt(3) < CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR) continue;
+                            JSObject cal = new JSObject();
+                            cal.put("id", cursor.getLong(0));
+                            cal.put("title", cursor.getString(1));
+                            cal.put("account", cursor.getString(2));
+                            cal.put("primary", cursor.getInt(4) == 1);
+                            calendars.put(cal);
+                        }
+                    }
+                }
+                JSObject result = new JSObject();
+                result.put("calendars", calendars);
+                call.resolve(result);
+            } catch (Exception ex) {
+                call.reject("讀取日曆清單失敗：" + ex.getMessage());
+            }
+        }).start();
+    }
+
     private long findDefaultCalendarId() {
         String[] projection = { CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.IS_PRIMARY };
         long fallback = -1;
@@ -134,7 +170,8 @@ public class ShiftCalendarPlugin extends Plugin {
             try {
                 JSArray events = call.getArray("events");
                 if (events == null) { call.reject("沒有要寫入的事件"); return; }
-                long calendarId = findDefaultCalendarId();
+                long calendarId = call.getLong("calendarId", 0L);
+                if (calendarId <= 0) calendarId = findDefaultCalendarId();
                 if (calendarId < 0) { call.reject("找不到可寫入的日曆，請確認手機已登入 Google 帳號並開啟日曆同步。"); return; }
 
                 long from = Long.MAX_VALUE, to = Long.MIN_VALUE;
