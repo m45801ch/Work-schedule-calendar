@@ -64,9 +64,9 @@ public class ShiftCalendarPlugin extends Plugin {
     private void doDelete(PluginCall call) {
         new Thread(() -> {
             try {
-                long from = call.getLong("from", 0L);
-                long to = call.getLong("to", 0L);
-                long calendarId = call.getLong("calendarId", 0L);
+                long from = call.getData().optLong("from", 0L);
+                long to = call.getData().optLong("to", 0L);
+                long calendarId = call.getData().optLong("calendarId", 0L);
                 if (calendarId <= 0) calendarId = findDefaultCalendarId();
                 if (calendarId < 0) { call.reject("找不到可寫入的日曆。"); return; }
                 Uri.Builder builder = CalendarContract.Instances.CONTENT_URI.buildUpon();
@@ -170,7 +170,7 @@ public class ShiftCalendarPlugin extends Plugin {
             try {
                 JSArray events = call.getArray("events");
                 if (events == null) { call.reject("沒有要寫入的事件"); return; }
-                long calendarId = call.getLong("calendarId", 0L);
+                long calendarId = call.getData().optLong("calendarId", 0L);
                 if (calendarId <= 0) calendarId = findDefaultCalendarId();
                 if (calendarId < 0) { call.reject("找不到可寫入的日曆，請確認手機已登入 Google 帳號並開啟日曆同步。"); return; }
 
