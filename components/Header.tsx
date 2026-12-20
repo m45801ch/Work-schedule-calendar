@@ -272,7 +272,7 @@ const Header: React.FC<HeaderProps> = ({
                                         <div className="text-xs font-bold text-provence-darkPurple px-2 py-0.5 flex items-center">
                                             <Download className="w-3.5 h-3.5 mr-1" />
                                             匯出班表
-                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.2.5</span>
+                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.2.6</span>
                                         </div>
 
                                         {/* Export format selector */}
@@ -422,7 +422,7 @@ const Header: React.FC<HeaderProps> = ({
                                                                 >
                                                                     {nativeCalendars.length === 0 && <option value={0}>預設日曆</option>}
                                                                     {nativeCalendars.map(cal => (
-                                                                        <option key={cal.id} value={cal.id}>{cal.account}{cal.sync === false ? '（未同步）' : ''}{cal.visible === false ? '（未顯示）' : ''}</option>
+                                                                        <option key={cal.id} value={cal.id}>{cal.account}（{cal.title}）{cal.primary ? '★' : ''}</option>
                                                                     ))}
                                                                 </select>
                                                             <button
