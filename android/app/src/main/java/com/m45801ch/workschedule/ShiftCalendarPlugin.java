@@ -69,15 +69,15 @@ public class ShiftCalendarPlugin extends Plugin {
                 long calendarId = call.getData().optLong("calendarId", 0L);
                 if (calendarId <= 0) calendarId = findDefaultCalendarId();
                 if (calendarId < 0) { call.reject("找不到可寫入的日曆。"); return; }
-                Uri.Builder builder = CalendarContract.Instances.CONTENT_URI.buildUpon();
-                ContentUris.appendId(builder, from);
-                ContentUris.appendId(builder, to);
-                String[] proj = { CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE };
+                String[] proj = { CalendarContract.Events._ID, CalendarContract.Events.TITLE };
                 java.util.List<Long> ids = new java.util.ArrayList<>();
                 try (Cursor cursor = getContext().getContentResolver().query(
-                        builder.build(), proj,
-                        CalendarContract.Instances.CALENDAR_ID + " = ?",
-                        new String[] { String.valueOf(calendarId) }, null)) {
+                        CalendarContract.Events.CONTENT_URI, proj,
+                        CalendarContract.Events.CALENDAR_ID + " = ? AND "
+                            + CalendarContract.Events.DTSTART + " >= ? AND "
+                            + CalendarContract.Events.DTSTART + " < ? AND "
+                            + CalendarContract.Events.DELETED + " = 0",
+                        new String[] { String.valueOf(calendarId), String.valueOf(from - 86400000L), String.valueOf(to) }, null)) {
                     if (cursor != null) {
                         while (cursor.moveToNext()) {
                             String title = cursor.getString(1);
@@ -94,6 +94,7 @@ public class ShiftCalendarPlugin extends Plugin {
                 }
                 JSObject result = new JSObject();
                 result.put("deleted", deleted);
+                result.put("calendarAccount", calendarAccount(calendarId));
                 call.resolve(result);
             } catch (Exception ex) {
                 call.reject("移除失敗：" + ex.getMessage());
