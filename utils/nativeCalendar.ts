@@ -6,6 +6,7 @@ export interface NativeImportResult {
     skipped: number;
     failed: number;
     calendarAccount?: string;
+    verified?: number;
 }
 
 // 只有 Android／iOS App 內才有原生日曆可寫；網站與 PWA 回傳 false
@@ -16,6 +17,8 @@ export interface NativeCalendarOption {
     title: string;
     account: string;
     primary: boolean;
+    sync?: boolean;
+    visible?: boolean;
 }
 
 interface ShiftCalendarPlugin {
