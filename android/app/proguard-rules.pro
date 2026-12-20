@@ -1,3 +1,11 @@
+# Capacitor 外掛權限／方法註解會被 R8 完整模式移除，導致 release APK 取不到日曆權限而無法寫入或刪除
+-keepattributes RuntimeVisibleAnnotations,AnnotationDefault,*Annotation*
+-keep @interface com.getcapacitor.annotation.CapacitorPlugin { *; }
+-keep @interface com.getcapacitor.annotation.Permission { *; }
+-keep @interface com.getcapacitor.annotation.PermissionCallback { *; }
+-keep @interface com.getcapacitor.PluginMethod { *; }
+-keep class com.m45801ch.workschedule.ShiftCalendarPlugin { *; }
+
 # Add project specific ProGuard rules here.
 # You can control the set of applied configuration files using the
 # proguardFiles setting in build.gradle.

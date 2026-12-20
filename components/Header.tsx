@@ -55,7 +55,9 @@ const Header: React.FC<HeaderProps> = ({
         loadNativeCalendars().then(cals => {
             setNativeCalendars(cals);
             setNativeCalendarId(prev => (cals.some(c => c.id === prev) ? prev : (cals[0]?.id ?? 0)));
-        }).catch(() => {});
+        }).catch(err => {
+            setNativeStatus(err instanceof Error ? `讀取日曆清單失敗：${err.message}` : '讀取日曆清單失敗，將使用預設日曆');
+        });
     }, [isExportOpen]);
     const nativeCalendarLabel = nativeCalendars.find(c => c.id === nativeCalendarId)?.account ?? '預設日曆';
     const [icsRange, setIcsRange] = useState<ExportDateRange>(monthRange);
@@ -132,7 +134,7 @@ const Header: React.FC<HeaderProps> = ({
             const from = dates[0];
             const to = new Date(dates[dates.length - 1].getFullYear(), dates[dates.length - 1].getMonth(), dates[dates.length - 1].getDate() + 1);
             const result = await deleteNativeShiftEvents(from, to, nativeCalendarId);
-            setNativeStatus(`移除完成（${result.calendarAccount ?? nativeCalendarLabel}）：共刪除 ${result.deleted} 筆，同步後消失。`);
+            setNativeStatus(`移除完成（${result.calendarAccount ?? nativeCalendarLabel}）：找到 ${result.found ?? result.deleted} 筆、刪除 ${result.deleted} 筆，同步後消失。`);
         } catch (err) {
             setNativeStatus(err instanceof Error ? err.message : '移除失敗，請再試一次');
         } finally {
@@ -145,6 +147,8 @@ const Header: React.FC<HeaderProps> = ({
         setIsExporting(true);
         try {
             await handler(exportFormat, exportFormat === 'ics' ? icsOptions : undefined);
+        } catch (err) {
+            window.alert(err instanceof Error ? err.message : '匯出失敗，請再試一次');
         } finally {
             setIsExporting(false);
             setIsExportOpen(false);
@@ -272,7 +276,7 @@ const Header: React.FC<HeaderProps> = ({
                                         <div className="text-xs font-bold text-provence-darkPurple px-2 py-0.5 flex items-center">
                                             <Download className="w-3.5 h-3.5 mr-1" />
                                             匯出班表
-                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.2.7</span>
+                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.2.8</span>
                                         </div>
 
                                         {/* Export format selector */}
@@ -467,6 +471,8 @@ const Header: React.FC<HeaderProps> = ({
                                                     setIsExporting(true);
                                                     try {
                                                         await onExportRange(icsOptions, icsRange);
+                                                    } catch (err) {
+                                                        window.alert(err instanceof Error ? err.message : '匯出失敗，請再試一次');
                                                     } finally {
                                                         setIsExporting(false);
                                                         setIsExportOpen(false);

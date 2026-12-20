@@ -63,7 +63,15 @@ export function ensureHolidayYear(year: number): Promise<Map<string, TaiwanCalen
     const task = (async () => {
         let list: TaiwanCalendarDay[] | null = null;
         try {
-            const res = await fetch(`${CDN_BASE}/${year}.json`, { cache: 'no-cache' });
+            // 加上逾時：CDN 慢或斷網時不要卡住匯出，直接退回快取或內建假日表
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 3000);
+            let res: Response;
+            try {
+                res = await fetch(`${CDN_BASE}/${year}.json`, { cache: 'no-cache', signal: controller.signal });
+            } finally {
+                clearTimeout(timer);
+            }
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const json = await res.json();
             if (Array.isArray(json) && json.length > 0) {
