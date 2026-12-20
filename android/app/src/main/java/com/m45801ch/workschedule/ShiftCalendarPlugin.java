@@ -69,20 +69,33 @@ public class ShiftCalendarPlugin extends Plugin {
                 long calendarId = call.getData().optLong("calendarId", 0L);
                 if (calendarId <= 0) calendarId = findDefaultCalendarId();
                 if (calendarId < 0) { call.reject("找不到可寫入的日曆。"); return; }
+                // 刪該帳號所有日曆的班表（舊版可能寫進非主要日曆）
+                String account = calendarAccount(calendarId);
+                java.util.List<Long> calendarIds = new java.util.ArrayList<>();
+                try (Cursor cursor = getContext().getContentResolver().query(
+                        CalendarContract.Calendars.CONTENT_URI,
+                        new String[] { CalendarContract.Calendars._ID },
+                        CalendarContract.Calendars.ACCOUNT_NAME + " = ?",
+                        new String[] { account }, null)) {
+                    if (cursor != null) while (cursor.moveToNext()) calendarIds.add(cursor.getLong(0));
+                }
+                if (calendarIds.isEmpty()) calendarIds.add(calendarId);
                 String[] proj = { CalendarContract.Events._ID, CalendarContract.Events.TITLE };
                 java.util.List<Long> ids = new java.util.ArrayList<>();
-                try (Cursor cursor = getContext().getContentResolver().query(
-                        CalendarContract.Events.CONTENT_URI, proj,
-                        CalendarContract.Events.CALENDAR_ID + " = ? AND "
-                            + CalendarContract.Events.DTSTART + " >= ? AND "
-                            + CalendarContract.Events.DTSTART + " < ? AND "
-                            + CalendarContract.Events.DELETED + " = 0",
-                        new String[] { String.valueOf(calendarId), String.valueOf(from - 86400000L), String.valueOf(to) }, null)) {
-                    if (cursor != null) {
-                        while (cursor.moveToNext()) {
-                            String title = cursor.getString(1);
-                            if (title != null && title.matches("^[ABCD]班 (早班|中班|夜班|休假)$")) {
-                                ids.add(cursor.getLong(0));
+                for (long cid : calendarIds) {
+                    try (Cursor cursor = getContext().getContentResolver().query(
+                            CalendarContract.Events.CONTENT_URI, proj,
+                            CalendarContract.Events.CALENDAR_ID + " = ? AND "
+                                + CalendarContract.Events.DTSTART + " >= ? AND "
+                                + CalendarContract.Events.DTSTART + " < ? AND "
+                                + CalendarContract.Events.DELETED + " = 0",
+                            new String[] { String.valueOf(cid), String.valueOf(from - 86400000L), String.valueOf(to) }, null)) {
+                        if (cursor != null) {
+                            while (cursor.moveToNext()) {
+                                String title = cursor.getString(1);
+                                if (title != null && title.matches("^[ABCD]班 (早班|中班|夜班|休假)$")) {
+                                    ids.add(cursor.getLong(0));
+                                }
                             }
                         }
                     }
