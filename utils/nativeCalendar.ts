@@ -21,6 +21,7 @@ interface ShiftCalendarPlugin {
             reminderMinutes: number;
         }[];
     }): Promise<NativeImportResult>;
+    deleteEvents(options: { from: number; to: number }): Promise<{ deleted: number }>;
 }
 
 // App 內自製原生插件（ShiftCalendarPlugin.java），直接寫入預設日曆並去重
@@ -38,8 +39,14 @@ export const importEventsToNativeCalendar = async (
         events: events.map(e => ({
             title: e.title,
             description: e.description,
-            start: e.start.getTime(),
-            end: e.end.getTime(),
+            // Android 全天事件的 DTSTART/DTEND 必須是 UTC 午夜，
+            // 直接用本地午夜（台北 = 前一天 16:00 UTC）會讓休假顯示到前一天
+            start: e.isAllDay
+                ? Date.UTC(e.start.getFullYear(), e.start.getMonth(), e.start.getDate())
+                : e.start.getTime(),
+            end: e.isAllDay
+                ? Date.UTC(e.end.getFullYear(), e.end.getMonth(), e.end.getDate())
+                : e.end.getTime(),
             allDay: e.isAllDay,
             reminderMinutes: !e.isAllDay && reminderMinutes ? reminderMinutes : 0
         }))
@@ -47,3 +54,7 @@ export const importEventsToNativeCalendar = async (
     onProgress?.(events.length, events.length);
     return result;
 };
+
+// 移除區間內本 App 寫入的班表行程（只刪 A/B/C/D班 早/中/夜/休假標題）
+export const deleteNativeShiftEvents = async (from: Date, to: Date): Promise<{ deleted: number }> =>
+    ShiftCalendar.deleteEvents({ from: from.getTime(), to: to.getTime() });
