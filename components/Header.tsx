@@ -114,7 +114,7 @@ const Header: React.FC<HeaderProps> = ({
                 icsReminder ? 60 : null,
                 (done, total) => setNativeStatus(`正在寫入 ${done}/${total}，請不要關閉 App…`)
             );
-            setNativeStatus(`寫入完成：新增 ${result.created} 筆、跳過已存在 ${result.skipped} 筆${result.failed > 0 ? `、失敗 ${result.failed} 筆（可再按一次補寫）` : ''}。`);
+            setNativeStatus(`寫入完成（${result.calendarAccount ?? nativeCalendarLabel}）：新增 ${result.created} 筆、跳過 ${result.skipped} 筆${result.failed > 0 ? `、失敗 ${result.failed} 筆` : ''}。`);
         } catch (err) {
             setNativeStatus(err instanceof Error ? err.message : '寫入失敗，請再試一次');
         } finally {
@@ -268,16 +268,16 @@ const Header: React.FC<HeaderProps> = ({
                                         className="fixed inset-0 z-40"
                                         onClick={() => setIsExportOpen(false)}
                                     />
-                                    <div className="fixed left-1/2 top-[11.5rem] sm:top-[10rem] -translate-x-1/2 w-[min(21rem,calc(100vw-1rem))] max-h-[calc(100dvh-12rem)] overflow-y-auto overscroll-contain touch-pan-y bg-white rounded-xl shadow-xl border border-provence-lavender p-2 z-50">
+                                    <div className="fixed left-1/2 top-[10rem] sm:top-[9rem] -translate-x-1/2 w-[min(21rem,calc(100vw-1rem))] max-h-[calc(100dvh-10.5rem)] overflow-y-auto overscroll-contain touch-pan-y bg-white rounded-xl shadow-xl border border-provence-lavender p-2 z-50">
                                         <div className="text-xs font-bold text-provence-darkPurple px-2 py-0.5 flex items-center">
                                             <Download className="w-3.5 h-3.5 mr-1" />
                                             匯出班表
-                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.2.1</span>
+                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.2.2</span>
                                         </div>
 
                                         {/* Export format selector */}
                                         <div className="px-2 py-0.5">
-                                            <div className="text-[10px] leading-tight text-gray-500 mb-0.5">檔案格式</div>
+                                            <div className="text-[9px] leading-tight text-gray-500 mb-0.5">檔案格式</div>
                                             <div className="grid grid-cols-4 gap-1">
                                                 {(['jpg', 'pdf', 'csv', 'ics'] as ExportFormat[]).map(fmt => (
                                                     <button
@@ -298,7 +298,7 @@ const Header: React.FC<HeaderProps> = ({
 
                                         {exportFormat === 'ics' && (
                                             <div className="px-2 py-0.5">
-                                                <div className="text-[10px] leading-tight text-gray-500 mb-0.5">班別（可多選，至少選一班）</div>
+                                                <div className="text-[9px] leading-tight text-gray-500 mb-0.5">班別（可多選，至少選一班）</div>
                                                 <div className="grid grid-cols-4 gap-1">
                                                     {(['A', 'B', 'C', 'D'] as Team[]).map(team => (
                                                         <button
@@ -320,7 +320,7 @@ const Header: React.FC<HeaderProps> = ({
                                                         </button>
                                                     ))}
                                                 </div>
-                                                <div className="text-[10px] leading-tight text-gray-500 mt-2 mb-0.5">班次時段（可多選，至少一種）</div>
+                                                <div className="text-[9px] leading-tight text-gray-500 mt-2 mb-0.5">班次時段（可多選，至少一種）</div>
                                                 <div className="grid grid-cols-3 gap-1">
                                                     {([['M', '早班'], ['P', '中班'], ['N', '大夜']] as [WorkShiftType, string][]).map(([shift, label]) => (
                                                         <button
@@ -342,7 +342,7 @@ const Header: React.FC<HeaderProps> = ({
                                                         </button>
                                                     ))}
                                                 </div>
-                                                <div className="flex gap-3 mt-2 text-[10px] leading-tight text-gray-600">
+                                                <div className="flex gap-3 mt-2 text-[9px] leading-tight text-gray-600">
                                                     <label className="flex items-center gap-1 cursor-pointer">
                                                         <input
                                                             type="checkbox"
@@ -361,9 +361,9 @@ const Header: React.FC<HeaderProps> = ({
                                                     </label>
                                                 </div>
                                                 <div className="mt-2">
-                                                    <div className="text-[10px] leading-tight text-gray-500 mb-0.5">自訂日期區間（含起訖日，最多 5 年）</div>
+                                                    <div className="text-[9px] leading-tight text-gray-500 mb-0.5">自訂日期區間（含起訖日，最多 5 年）</div>
                                                     <div className="grid grid-cols-2 gap-1">
-                                                        <label className="text-[10px] leading-tight text-gray-500">
+                                                        <label className="text-[9px] leading-tight text-gray-500">
                                                             開始
                                                             <input
                                                                 type="date"
@@ -372,7 +372,7 @@ const Header: React.FC<HeaderProps> = ({
                                                                 className="mt-0.5 w-full border border-provence-lavender rounded-lg px-1.5 py-1 text-xs text-gray-700 outline-none focus:ring-2 focus:ring-provence-purple"
                                                             />
                                                         </label>
-                                                        <label className="text-[10px] leading-tight text-gray-500">
+                                                        <label className="text-[9px] leading-tight text-gray-500">
                                                             結束
                                                             <input
                                                                 type="date"
@@ -383,11 +383,11 @@ const Header: React.FC<HeaderProps> = ({
                                                         </label>
                                                     </div>
                                                     {!isNativeApp() && (
-                                                    <div className="text-[10px] leading-tight mt-1 leading-snug text-gray-500">
+                                                    <div className="text-[9px] leading-tight mt-1 leading-snug text-gray-500">
                                                         手機匯入：Google 日曆 App 不能匯入檔案，請用手機瀏覽器開 calendar.google.com 並切換「電腦版網站」，到「設定 → 匯入與匯出」選剛下載的 .ics；匯入後手機 App 會同步顯示。
                                                     </div>
                                                     )}
-                                                    <div className="text-[10px] leading-tight mt-1 text-gray-500">
+                                                    <div className="text-[9px] leading-tight mt-1 text-gray-500">
                                                         {icsRangeEventCount === null
                                                             ? '日期區間無效，請檢查起訖日（最多 5 年）'
                                                             : `自訂區間預計匯出 ${icsRangeEventCount} 筆`}
@@ -395,7 +395,7 @@ const Header: React.FC<HeaderProps> = ({
                                                     {isNativeApp() && (
                                                         <div className="mt-1.5 border-t border-provence-lavender pt-1.5">
                                                             <div className="flex items-center justify-between mb-0.5">
-                                                                <span className="text-[10px] leading-tight text-gray-500">匯出至Google日曆</span>
+                                                                <span className="text-[9px] leading-tight text-gray-500">匯出至Google日曆</span>
                                                                 <select
                                                                     value={nativeScope}
                                                                     onChange={(e) => setNativeScope(e.target.value as 'range' | 'month' | 'year')}
@@ -435,7 +435,7 @@ const Header: React.FC<HeaderProps> = ({
                                                             </button>
                                                             </div>
                                                             {nativeStatus && (
-                                                                <div className="text-[10px] leading-tight mt-1 leading-snug text-gray-500">{nativeStatus}</div>
+                                                                <div className="text-[9px] leading-tight mt-1 leading-snug text-gray-500">{nativeStatus}</div>
                                                             )}
                                                         </div>
                                                     )}
@@ -479,7 +479,7 @@ const Header: React.FC<HeaderProps> = ({
                                             </button>
                                         )}
                                         {isExporting && (
-                                            <div className="text-[10px] leading-tight text-provence-purple px-2 py-0.5">
+                                            <div className="text-[9px] leading-tight text-provence-purple px-2 py-0.5">
                                                 正在產生檔案，請稍候…
                                             </div>
                                         )}
