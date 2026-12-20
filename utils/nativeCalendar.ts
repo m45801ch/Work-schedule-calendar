@@ -5,6 +5,7 @@ export interface NativeImportResult {
     created: number;
     skipped: number;
     failed: number;
+    calendarAccount?: string;
 }
 
 // 只有 Android／iOS App 內才有原生日曆可寫；網站與 PWA 回傳 false
