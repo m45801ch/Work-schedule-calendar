@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, Filter, ChevronLeft, ChevronRight, LayoutGrid, List, Download, FileText, CalendarDays, CalendarRange } from 'lucide-react';
 import { ExportFormat, IcsExportOptions, ExportDateRange, WorkShiftType, getDatesInRange, buildShiftEvents } from '../utils/exportSchedule';
-import { isNativeApp, importEventsToNativeCalendar, deleteNativeShiftEvents } from '../utils/nativeCalendar';
+import { isNativeApp, importEventsToNativeCalendar, deleteNativeShiftEvents, loadNativeCalendars, NativeCalendarOption } from '../utils/nativeCalendar';
 import { Team } from '../types';
 
 interface HeaderProps {
@@ -48,6 +48,16 @@ const Header: React.FC<HeaderProps> = ({
     const [nativeStatus, setNativeStatus] = useState('');
     const [nativeBusy, setNativeBusy] = useState(false);
     const [nativeScope, setNativeScope] = useState<'range' | 'month' | 'year'>('range');
+    const [nativeCalendars, setNativeCalendars] = useState<NativeCalendarOption[]>([]);
+    const [nativeCalendarId, setNativeCalendarId] = useState<number>(() => Number(localStorage.getItem('nativeCalendarId') ?? 0));
+    useEffect(() => {
+        if (!isExportOpen || !isNativeApp()) return;
+        loadNativeCalendars().then(cals => {
+            setNativeCalendars(cals);
+            setNativeCalendarId(prev => (cals.some(c => c.id === prev) ? prev : (cals[0]?.id ?? 0)));
+        }).catch(() => {});
+    }, [isExportOpen]);
+    const nativeCalendarLabel = nativeCalendars.find(c => c.id === nativeCalendarId)?.account ?? '預設日曆';
     const [icsRange, setIcsRange] = useState<ExportDateRange>(monthRange);
     const [icsRangeTouched, setIcsRangeTouched] = useState(false);
     useEffect(() => {
@@ -93,13 +103,13 @@ const Header: React.FC<HeaderProps> = ({
 
     const handleNativeImport = async () => {
         if (nativeEventCount === null) return;
-        if (!window.confirm(`將把${nativeScopeLabel}共 ${nativeEventCount} 筆班表寫入手機預設日曆，已存在的相同班次會自動跳過。確定寫入？`)) return;
+        if (!window.confirm(`將把${nativeScopeLabel}共 ${nativeEventCount} 筆班表寫入「${nativeCalendarLabel}」日曆，已存在的相同班次會自動跳過。確定寫入？`)) return;
         setNativeBusy(true);
         setNativeStatus('正在寫入，請不要關閉 App…');
         try {
             const events = buildShiftEvents(getNativeDates(), icsOptions);
             const result = await importEventsToNativeCalendar(
-                '',
+                nativeCalendarId,
                 events,
                 icsReminder ? 60 : null,
                 (done, total) => setNativeStatus(`正在寫入 ${done}/${total}，請不要關閉 App…`)
@@ -121,7 +131,7 @@ const Header: React.FC<HeaderProps> = ({
             const dates = getNativeDates();
             const from = dates[0];
             const to = new Date(dates[dates.length - 1].getFullYear(), dates[dates.length - 1].getMonth(), dates[dates.length - 1].getDate() + 1);
-            const result = await deleteNativeShiftEvents(from, to);
+            const result = await deleteNativeShiftEvents(from, to, nativeCalendarId);
             setNativeStatus(`移除完成：共刪除 ${result.deleted} 筆班表行程。Google 日曆同步可能需要一點時間才會消失。`);
         } catch (err) {
             setNativeStatus(err instanceof Error ? err.message : '移除失敗，請再試一次');
@@ -262,7 +272,7 @@ const Header: React.FC<HeaderProps> = ({
                                         <div className="text-xs font-bold text-provence-darkPurple px-2 py-0.5 flex items-center">
                                             <Download className="w-3.5 h-3.5 mr-1" />
                                             匯出班表
-                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.1.9</span>
+                                            <span className="ml-auto text-[10px] font-normal text-gray-400">v2.2.0</span>
                                         </div>
 
                                         {/* Export format selector */}
@@ -385,7 +395,7 @@ const Header: React.FC<HeaderProps> = ({
                                                     {isNativeApp() && (
                                                         <div className="mt-1.5 border-t border-provence-lavender pt-1.5">
                                                             <div className="flex items-center justify-between mb-0.5">
-                                                                <span className="text-[10px] leading-tight text-gray-500">App 一鍵寫入（依上方班別）</span>
+                                                                <span className="text-[10px] leading-tight text-gray-500">匯出至Google日曆</span>
                                                                 <select
                                                                     value={nativeScope}
                                                                     onChange={(e) => setNativeScope(e.target.value as 'range' | 'month' | 'year')}
@@ -404,14 +414,26 @@ const Header: React.FC<HeaderProps> = ({
                                                             >
                                                                 一鍵寫入{nativeEventCount !== null ? `（${nativeEventCount} 筆）` : ''}
                                                             </button>
+                                                            <div className="mt-1 flex gap-1">
+                                                                <select
+                                                                    value={nativeCalendarId}
+                                                                    onChange={(e) => { const id = Number(e.target.value); setNativeCalendarId(id); localStorage.setItem('nativeCalendarId', String(id)); }}
+                                                                    className="flex-1 min-w-0 border border-provence-lavender rounded-lg px-1 py-1 text-[11px] text-gray-700 outline-none focus:ring-2 focus:ring-provence-purple"
+                                                                >
+                                                                    {nativeCalendars.length === 0 && <option value={0}>預設日曆</option>}
+                                                                    {nativeCalendars.map(cal => (
+                                                                        <option key={cal.id} value={cal.id}>{cal.account}（{cal.title}）</option>
+                                                                    ))}
+                                                                </select>
                                                             <button
                                                                 type="button"
                                                                 disabled={nativeBusy || nativeEventCount === null}
                                                                 onClick={handleNativeDelete}
-                                                                className="mt-1 w-full text-xs font-bold py-1 rounded-lg border bg-white text-red-600 border-red-200 hover:bg-red-50 disabled:opacity-50"
+                                                                className="shrink-0 text-xs font-bold px-2 py-1 rounded-lg border bg-white text-red-600 border-red-200 hover:bg-red-50 disabled:opacity-50"
                                                             >
                                                                 移除{nativeScope === 'range' ? '區間' : nativeScope === 'month' ? '整月' : '整年'}班表行程
                                                             </button>
+                                                            </div>
                                                             {nativeStatus && (
                                                                 <div className="text-[10px] leading-tight mt-1 leading-snug text-gray-500">{nativeStatus}</div>
                                                             )}
